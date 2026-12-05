@@ -1,69 +1,69 @@
-# 1. Промышленный сценарий
+# 1. Industrial scenario
 
-## Окружение
+## Environment
 
-**Вспомогательный цех (utility hall) производственного предприятия**: насосная + компрессорная + вентиляция. Это типичное место, где много вращающегося оборудования и мало людей
+**Utility hall of a manufacturing plant**: pumps + compressors + ventilation. A typical place with a lot of rotating equipment and few people.
 
-| Параметр | Значение в сценарии | Комментарий |
+| Parameter | Value in the scenario | Comment |
 |---|---|---|
-| Размер зала | 30 * 20 м, высота 6 м | `[ASSUMPTION]` типичный небольшой цех |
-| Оборудование | 6-10 установок | двигатели, насосы, вентиляторы, компрессоры, конвейер |
-| Фоновый шум | 70–80 dB(A), диффузный | вентиляция, отдалённые линии `[ASSUMPTION]` |
-| Шум у машин | 80–95 dB(A) на расстоянии 1 м | `[ASSUMPTION]`, проверить по литературе |
-| Препятствия | трубопроводы, стеллажи, ограждения | дают акустическую "тень" и отражения |
-| Зоны запрета | проход персонала, горячий выхлоп, открытый ремень | моделируются как no-fly zones |
-| Освещение | не используется | дрон без камеры, это условие задачи |
+| Hall size | 30 * 20 m, height 6 m | `[ASSUMPTION]` typical small hall |
+| Equipment | 6-10 units | motors, pumps, fans, compressors, conveyor |
+| Background noise | 70–80 dB(A), diffuse | ventilation, distant lines `[ASSUMPTION]` |
+| Noise near machines | 80–95 dB(A) at 1 m | `[ASSUMPTION]`, check against literature |
+| Obstacles | pipelines, racks, guards | create acoustic "shadows" and reflections |
+| No-fly zones | personnel walkway, hot exhaust, exposed belt | modelled as no-fly zones |
+| Lighting | not used | the drone has no camera, this is a task condition |
 
-## Проблема
+## Problem
 
-Вращающееся оборудование деградирует постепенно - износ подшипников, дисбаланс, кавитация в насосах, утечки сжатого воздуха, проскальзывание ремней. Многие из этих дефектов **меняют звук** раньше, чем приводят к остановке
+Rotating equipment degrades gradually - bearing wear, imbalance, pump cavitation, compressed air leaks, belt slip. Many of these defects **change the sound** before they cause a stoppage.
 
-Сейчас обычно делают так:
-- **Критичное оборудование** оснащают стационарными датчиками вибрации (онлайн-мониторинг). Это дорого, поэтому охватывает только часть парка
-- **Остальное** проверяют техники на регулярных обходах (route-based inspection) - на слух, ручным виброметром, ультразвуковым детектором утечек
+Current practice:
+- **Critical equipment** is fitted with stationary vibration sensors (online monitoring). This is expensive, so it covers only part of the fleet
+- **The rest** is checked by technicians on regular rounds (route-based inspection) - by ear, with a handheld vibrometer, with an ultrasonic leak detector
 
-Проблемы обходов:
-1. **Время.** Обход большого цеха занимает часы, поэтому проводится редко
-2. **Шум и безопасность.** Персонал работает при уровнях выше 85 dB(A). По директиве 2003/10/EC!!! это верхний порог действия (upper exposure action value), лимит экспозиции 87 dB(A)
-3. **Доступ.** Вентиляторы под потолком, оборудование за ограждениями, зоны с горячими поверхностями или во взрывоопасной атмосфере (ATEX)
-4. **Субъективность.** "На слух" зависит от опыта человека, результаты сложно сравнивать между обходами
+Problems with inspection rounds:
+1. **Time.** A round of a large hall takes hours, so it is done rarely
+2. **Noise and safety.** Staff work at levels above 85 dB(A). Under Directive 2003/10/EC this is the upper exposure action value; the exposure limit value is 87 dB(A)
+3. **Access.** Fans under the ceiling, equipment behind guards, areas with hot surfaces or explosive atmospheres (ATEX)
+4. **Subjectivity.** "By ear" depends on the person's experience, and results are hard to compare between rounds
 
-## Какую информацию даёт миссия
+## What information the mission provides
 
-Для каждой установки:
-- **где она** (координаты, проверка соответствия плану цеха)
-- **уровень шума** в контрольной точке (dB)
-- **доминирующие частоты / спектр** как доказательство
-- **состояние**: норма / аномалия
-- **предполагаемый тип неисправности** и уверенность
+For each unit:
+- **where it is** (coordinates, check against the hall plan)
+- **noise level** at a reference point (dB)
+- **dominant frequencies / spectrum** as evidence
+- **condition**: normal / anomaly
+- **assumed fault type** and confidence
 
-Плюс **приоритетный список «куда отправить техника»**
+Plus a **priority list of "where to send the technician"**
 
-## Кто пользуется результатом
+## Who uses the result
 
-| Пользователь | Что делает с результатом |
+| User | What they do with the result |
 |---|---|
-| Инженер по надёжности (reliability engineer) | решает, какие машины проверить вибродиагностикой |
-| Планировщик ТО (maintenance planner) | создаёт рабочие заказы, планирует остановку |
-| Специалист по охране труда (HSE) | получает карту уровней шума по зонам |
+| Reliability engineer | decides which machines to check with vibration diagnostics |
+| Maintenance planner | creates work orders, plans shutdowns |
+| Occupational safety specialist (HSE) | gets a noise level map by zone |
 
-## Почему именно дрон
+## Why a drone
 
-- **Подвижная точка измерения.** Измерения в нескольких точках позволяют локализовать источник даже одним микрофоном (по спаданию уровня с расстоянием)
-- **Доступ** туда, куда человеку сложно или опасно (высота, ограждения, ATEX `[в реальности требует специального исполнения]`)
-- **Повторяемость.** Один и тот же маршрут и одни и те же точки измерений на каждом обходе позволяют сравнивать результаты во времени
-- **Скрининг, а не замена.** Дрон быстро отсеивает «подозрительные» машины, а точную диагностику делают традиционные методы. Мы честно позиционируем решение как **инструмент первичного отбора**
+- **Movable measurement point.** Measurements at several points make it possible to localise a source even with a single microphone (from level decay with distance)
+- **Access** to places that are difficult or dangerous for a person (height, guards, ATEX `[in reality requires a special certified design]`)
+- **Repeatability.** The same route and the same measurement points on every round make results comparable over time
+- **Screening, not replacement.** The drone quickly filters out "suspicious" machines, while precise diagnostics is done with traditional methods. We honestly position the solution as a **primary screening tool**
 
-**Главный контраргумент:** дрон сам громкий. Именно поэтому это хорошая основа для соревнования: команды должны решить настоящую инженерную задачу, а не просто долететь из точки A в точку B
+**Main counter-argument:** the drone itself is loud. That is exactly why it is a good basis for a competition: teams have to solve a real engineering problem, not just fly from point A to point B.
 
-## Что симуляция представляет и что опускает
+## What the simulation represents and what it omits
 
-| Представлено | Упрощено или опущено |
+| Represented | Simplified or omitted |
 |---|---|
-| Геометрия зала, препятствия, зоны запрета | Сложная реверберация (только простая модель или первые отражения) |
-| Точечные источники со спектральными сигнатурами | Направленность излучения машин |
-| Сферическое затухание, поглощение в воздухе | Ветровой шум от потока винтов на микрофоне (только как добавочный шум) |
-| Фоновый шум цеха | Люди, погрузчики, нестационарные события (частично, как опция) |
-| Собственный шум дрона (гармоники BPF + широкополосный) | Электромагнитные помехи, вибрация корпуса дрона на микрофоне |
-| Ошибки позиционирования дрона (шум оценки позиции) | Реальная навигация без GPS (SLAM), отказы связи |
-| Модель батареи | Температура, старение батареи |
+| Hall geometry, obstacles, no-fly zones | Complex reverberation (only a simple model or first reflections) |
+| Point sources with spectral signatures | Directivity of machine emission |
+| Spherical attenuation, air absorption | Wind noise from propeller flow on the microphone (only as additive noise) |
+| Hall background noise | People, forklifts, non-stationary events (partly, as an option) |
+| Drone self-noise (BPF harmonics + broadband) | Electromagnetic interference, airframe vibration on the microphone |
+| Drone positioning errors (position estimate noise) | Real GPS-denied navigation (SLAM), communication failures |
+| Battery model | Temperature, battery ageing |

@@ -1,74 +1,74 @@
-# 5. Предлагаемое (референсное) решение
+# 5. Proposed (reference) solution
 
-Цель документа: показать, что миссию **можно выполнить** разумными средствами уровня студенческой команды. Это же решение задаёт **T_ref** для оценки эффективности (смотри [scoring.md](scoring.md))
+Purpose of this document: to show that the mission **can be completed** with reasonable means at student-team level. The same solution defines **T_ref** for the efficiency score (see [scoring.md](scoring.md)).
 
-Решение намеренно простое - **DSP без нейросетей + классический PID-полёт**. ML - это необязательное улучшение
+The solution is deliberately simple - **DSP without neural networks + classic PID flight**. ML is an optional improvement.
 
-## 5.1 Платформа и сенсоры
+## 5.1 Platform and sensors
 
-Используются стандартный дрон из [drone.md](drone.md) и **один** микрофон (без решётки). Если миссию можно решить одним микрофоном, то с решёткой она тем более решаема
+The standard drone from [drone.md](drone.md) and **one** microphone (no array) are used. If the mission can be solved with one microphone, it can certainly be solved with an array.
 
-## 5.2 Алгоритм миссии
+## 5.2 Mission algorithm
 
-1. Калибровка (на земле, 10 с): спектр фона цеха. Затем взлёт и 10 с зависания в пустой зоне - профиль шума дрона по оборотам
-2. Разведка - "змейка" (lawnmower) по залу на высоте 2.5 м, шаг 5 м:
-     - каждые 0.5 с: уровень в полосах 1/3 октавы (после notch-фильтров BPF)
-     - каждые 1 с: Ping по 4 направлениям -> occupancy grid препятствий
-3. Карта уровня -> локальные максимумы -> кандидаты в машины
-4. Для каждого кандидата - 4-6 замеров уровня по кругу r ~ 2–3 м -> МНК-подгонка модели L(r) = L1 - 20 * log10(r) -> позиция (x, y) и L на 1 м 
-5. Качественное измерение - посадка на ближайший perch pad (если <= 3 м) или 8 с hover-listen -> спектр (Welch), огибающая
-6. Классификация (правила на признаках, смотри 5.3) -> состояние, тип, уверенность
-7. Возврат на базу, формирование отчёта JSON
+1. Calibration (on the ground, 10 s): hall background spectrum. Then take-off and 10 s hover in an empty area - drone noise profile versus RPM
+2. Survey - lawnmower pattern over the hall at 2.5 m height, 5 m spacing:
+     - every 0.5 s: level in 1/3-octave bands (after BPF notch filters)
+     - every 1 s: Ping in 4 directions -> obstacle occupancy grid
+3. Level map -> local maxima -> machine candidates
+4. For each candidate - 4-6 level measurements on a circle r ~ 2–3 m -> least-squares fit of the model L(r) = L1 - 20 * log10(r) -> position (x, y) and L at 1 m
+5. Quality measurement - land on the nearest perch pad (if <= 3 m) or 8 s hover-listen -> spectrum (Welch), envelope
+6. Classification (rules on features, see 5.3) -> state, type, confidence
+7. Return to base, build the JSON report
 
-## 5.3 Обработка сигнала
+## 5.3 Signal processing
 
-| Шаг | Метод | Зачем |
+| Step | Method | Why |
 |---|---|---|
-| Подавление шума дрона | notch-фильтры на BPF * k (k = 1..10) по оборотам из телеметрии + спектральное вычитание | частоты винтов известны точно |
-| Спектр | Welch, окно Hann 4096 точек @ 48 kHz (delta f ~ 11.7 Hz), 50% перекрытие | стабильная оценка |
-| Уровень | RMS -> dB (калиброванный микрофон в симуляторе) | блок D оценки |
-| Частота вращения | поиск 1* в диапазоне 10-60 Hz + проверка гармоник | опорная частота для подшипников |
-| Огибающая (envelope analysis) | полосовой фильтр 2-5 kHz -> Хильберт -> спектр огибающей | подшипник - пики на BPFO/BPFI |
-| Широкополосные признаки | спектральный наклон, энергия в 1–10 kHz, kurtosis | кавитация, утечка, удары |
+| Drone noise suppression | notch filters at BPF * k (k = 1..10) from RPM telemetry + spectral subtraction | propeller frequencies are known precisely |
+| Spectrum | Welch, Hann window 4096 points @ 48 kHz (delta f ~ 11.7 Hz), 50% overlap | stable estimate |
+| Level | RMS -> dB (calibrated microphone in the simulator) | scoring block D |
+| Rotation frequency | search for 1× in the 10-60 Hz range + harmonic check | reference frequency for bearings |
+| Envelope analysis | 2-5 kHz band-pass -> Hilbert -> envelope spectrum | bearing - peaks at BPFO/BPFI |
+| Broadband features | spectral slope, energy in 1–10 kHz, kurtosis | cavitation, leak, impacts |
 
-### Правила классификации (baseline)
+### Classification rules (baseline)
 
-Сравнение идёт с **каталогом нормальных профилей** (выдаётся командам, смотри [acoustic_model.md](acoustic_model.md)):
+Comparison is made with a **catalogue of normal profiles** (given to teams, see [acoustic_model.md](acoustic_model.md)):
 
-| Признак | Вывод |
+| Feature | Conclusion |
 |---|---|
-| Пики в спектре огибающей на BPFO / BPFI (+- 3%) выше порога | `bearing_defect` |
-| Компонента 1 * на >= 8 dB выше нормы, гармоники слабые | `imbalance` |
-| Энергия 1-10 kHz на >= 6 dB выше нормы при плоском спектре (насос) | `cavitation` |
-| Энергия > 8 kHz на >= 6 dB выше нормы, стационарный шум | `air_leak` |
-| BPF вентилятора с боковыми полосами +- 1 * | `blade_damage` |
-| Ничего из этого и уровень в пределах +- 3 dB от нормы | `normal` |
+| Peaks in the envelope spectrum at BPFO / BPFI (± 3%) above threshold | `bearing_defect` |
+| 1× component >= 8 dB above normal, weak harmonics | `imbalance` |
+| 1-10 kHz energy >= 6 dB above normal with a flat spectrum (pump) | `cavitation` |
+| Energy > 8 kHz >= 6 dB above normal, stationary noise | `air_leak` |
+| Fan BPF with ± 1× sidebands | `blade_damage` |
+| None of the above and level within ± 3 dB of normal | `normal` |
 
-Уверенность - это нормированное превышение порога, обрезанное в [0, 1]
+Confidence is the normalised threshold excess, clipped to [0, 1].
 
-**Улучшение (опция):** autoencoder или классификатор на MIMII, обученный на нормальных звуках (anomaly detection в стиле DCASE Task 2)
+**Improvement (optional):** an autoencoder or classifier on MIMII, trained on normal sounds (anomaly detection in the style of DCASE Task 2).
 
-## 5.4 Бюджет времени и энергии (аналитическая оценка, `[ASSUMPTION]`)
+## 5.4 Time and energy budget (analytical estimate, `[ASSUMPTION]`)
 
-Зал 30 * 20 м, 8 машин
+Hall 30 * 20 m, 8 machines
 
-| Этап | Расчёт | Время |
+| Stage | Calculation | Time |
 |---|---|---|
-| Калибровка | 10 + 10 с | 0.3 мин |
-| Разведка змейкой | 4 прохода * 30 м + переходы ~ 140 м / 1.5 м/с | 1.6 мин |
-| Локализация | 8 машин * 5 точек * (перелёт 2 м + 2 с замер) ~ 8 * 5 * 3.3 с | 2.2 мин |
-| Качественные измерения | 8 * (5 с посадка + 8 с запись + 5 с взлёт) | 2.4 мин |
-| Возврат | ~25 м / 1.5 м/с | 0.3 мин |
-| **Итого** | | **~ 6.8 мин** |
+| Calibration | 10 + 10 s | 0.3 min |
+| Lawnmower survey | 4 passes * 30 m + transitions ~ 140 m / 1.5 m/s | 1.6 min |
+| Localisation | 8 machines * 5 points * (2 m transit + 2 s measurement) ~ 8 * 5 * 3.3 s | 2.2 min |
+| Quality measurements | 8 * (5 s landing + 8 s recording + 5 s take-off) | 2.4 min |
+| Return | ~25 m / 1.5 m/s | 0.3 min |
+| **Total** | | **~ 6.8 min** |
 
-Энергия - ~5.5 мин полёта * 140 W ~ 13 Wh + perch ~ 0.1 Wh -> **~33% батареи**. Запас по времени (15 мин) и по энергии (40 Wh) двукратный, то есть миссия **выполнима с запасом**, но без бездумного зависания
+Energy: ~5.5 min of flight * 140 W ~ 13 Wh + perch ~ 0.1 Wh -> **~33% of the battery**. The margin in time (15 min) and energy (40 Wh) is twofold, so the mission is **feasible with margin**, but not with careless hovering.
 
-Это аналитическая оценка, а не результат симуляции. Проверка - утверждение C3 в [validation_plan.md](validation_plan.md)
+This is an analytical estimate, not a simulation result. Verification is claim C3 in [validation_plan.md](validation_plan.md).
 
-## 5.5 Допущения референсного решения
+## 5.5 Reference solution assumptions
 
-1. Поле звука в зоне 1-3 м от машины близко к прямому полю точечного источника (reverberation radius больше 1–3 м) `[ASSUMPTION]`
-2. Шум дрона стационарен при стабильных оборотах, поэтому его можно вычесть `[ASSUMPTION]`
-3. Машины одного типа в норме имеют близкие профили (+- 3 dB), так что каталог нормальных профилей репрезентативен `[ASSUMPTION]`
-4. Машины разнесены >= 4 м, поэтому соседние источники не сливаются при локализации. Это **правило генерации сценариев**
-5. Оценка позиции дрона с ошибкой ~0.1 м достаточна для локализации с точностью <= 0.5 м `[ASSUMPTION]`
+1. The sound field 1-3 m from a machine is close to the direct field of a point source (reverberation radius greater than 1–3 m) `[ASSUMPTION]`
+2. Drone noise is stationary at stable RPM, so it can be subtracted `[ASSUMPTION]`
+3. Healthy machines of the same type have similar profiles (± 3 dB), so the catalogue of normal profiles is representative `[ASSUMPTION]`
+4. Machines are spaced >= 4 m apart, so neighbouring sources do not merge during localisation. This is a **scenario generation rule**
+5. A drone position estimate with ~0.1 m error is sufficient for localisation accuracy <= 0.5 m `[ASSUMPTION]`

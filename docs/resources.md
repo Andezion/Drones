@@ -1,64 +1,64 @@
-# 9. Ресурсы: данные, ПО, модели, железо
+# 9. Resources: data, software, models, hardware
 
-Для каждого ресурса указаны - назначение, источник, почему подходит, ограничения, лицензия
-Пометки: **[VERIFIED]** - проверено нами по первоисточнику, **[TO VERIFY]** - нужно проверить перед сдачей
+For each resource: purpose, source, why it fits, limitations, licence.
+Marks: **[VERIFIED]** - checked by us against the primary source, **[TO VERIFY]** - to be checked before submission.
 
-## 9.1 Данные
+## 9.1 Data
 
-| Ресурс | Назначение | Источник | Почему подходит | Ограничения | Лицензия |
+| Resource | Purpose | Source | Why it fits | Limitations | Licence |
 |---|---|---|---|---|---|
-| **MIMII** (Malfunctioning Industrial Machine Investigation and Inspection) | C1 - различимость normal/abnormal на реальных звуках | Purohit et al., 2019; Zenodo | реальные записи вентиляторов, насосов, клапанов, слайдеров в цеховом шуме; варианты SNR +6/0/-6 dB | записано стационарной 8-канальной решёткой, не с дрона, только метка normal/abnormal, без типа неисправности | CC BY-SA 4.0 [TO VERIFY] |
-| **DCASE 2020 Task 2** (dev set) | бенчмарк и baseline anomaly detection | dcase.community | готовый baseline (autoencoder), сравнимые метрики | частично пересекается с MIMII/ToyADMOS | [TO VERIFY] |
-| **DREGON** (Strauss et al., 2018) | C5 - реальный шум винтов на бортовых микрофонах | IROS 2018, сайт проекта | записи шума дрона при разных оборотах с бортовой решётки | конкретный дрон и монтаж, не наша геометрия | [TO VERIFY] |
-| **CWRU Bearing Data** | параметры подшипника 6205 (BPFO/BPFI) для модели | Case Western Reserve Univ. | общепринятые эталонные частоты дефектов | это **вибрация**, а не звук; используем только для частот | открытые данные [TO VERIFY] |
-| **Синтетические сигнатуры** | сценарии соревнования | наш генератор ([acoustic_model](acoustic_model.md)) | полный контроль, известный эталон | **синтетика** - не подтверждает реалистичность сама по себе | наша |
+| **MIMII** (Malfunctioning Industrial Machine Investigation and Inspection) | C1 - separability of normal/abnormal on real sounds | Purohit et al., 2019; Zenodo | real recordings of fans, pumps, valves, slide rails in factory noise; SNR variants +6/0/-6 dB | recorded with a stationary 8-channel array, not from a drone; only normal/abnormal label, no fault type | CC BY-SA 4.0 [TO VERIFY] |
+| **DCASE 2020 Task 2** (dev set) | anomaly detection benchmark and baseline | dcase.community | ready baseline (autoencoder), comparable metrics | partly overlaps with MIMII/ToyADMOS | [TO VERIFY] |
+| **DREGON** (Strauss et al., 2018) | C5 - real propeller noise on onboard microphones | IROS 2018, project site | recordings of drone noise at various RPM from an onboard array | specific drone and mounting, not our geometry | [TO VERIFY] |
+| **CWRU Bearing Data** | 6205 bearing parameters (BPFO/BPFI) for the model | Case Western Reserve Univ. | widely accepted reference defect frequencies | this is **vibration**, not sound; used only for frequencies | open data [TO VERIFY] |
+| **Synthetic signatures** | competition scenarios | our generator ([acoustic_model](acoustic_model.md)) | full control, known ground truth | **synthetic** - does not by itself confirm realism | ours |
 
-**Измеренные vs синтетические данные:** в документах и на графиках всегда указываем источник (`MIMII`, `synthetic`, `pyroomacoustics`)
+**Measured vs synthetic data:** documents and plots always state the source (`MIMII`, `synthetic`, `pyroomacoustics`).
 
-## 9.2 Модели
+## 9.2 Models
 
-| Модель | Что представляет | Входы -> выходы | Упрощения |
+| Model | What it represents | Inputs -> outputs | Simplifications |
 |---|---|---|---|
-| Распространение звука | сферическое затухание + поглощение + тень | позиции, спектр источника -> спектр на микрофоне | без реверберации (v1), точечные источники |
-| Сигнатуры машин | норма + 5 неисправностей | тип, обороты, severity -> сигнал | синтетические, параметрические |
-| Шум дрона | гармоники BPF + широкополосный | обороты 4 моторов, тяга -> сигнал | не учитывает вибрацию корпуса, турбулентность у микрофона |
-| Динамика дрона | точечная масса + каскадный PID | цель -> траектория | без аэродинамики, ground effect |
-| Батарея | постоянная мощность по режимам | режим, время -> заряд | без зависимости от температуры и напряжения |
+| Sound propagation | spherical attenuation + absorption + shadow | positions, source spectrum -> spectrum at microphone | no reverberation (v1), point sources |
+| Machine signatures | normal + 5 faults | type, RPM, severity -> signal | synthetic, parametric |
+| Drone noise | BPF harmonics + broadband | RPM of 4 motors, thrust -> signal | ignores airframe vibration and turbulence at the microphone |
+| Drone dynamics | point mass + cascaded PID | target -> trajectory | no aerodynamics, no ground effect |
+| Battery | constant power per mode | mode, time -> charge | no dependence on temperature and voltage |
 
-## 9.3 Программное обеспечение
+## 9.3 Software
 
-| ПО | Назначение | Лицензия | Версия |
+| Software | Purpose | Licence | Version |
 |---|---|---|---|
-| **raylib** | 3D-визуализация, окно, ввод | zlib | фиксировать в `CMakeLists.txt` |
-| C++17, CMake | ядро симулятора | - | - |
-| **pyroomacoustics** | независимая проверка акустики (C2) | MIT | записать при использовании |
-| numpy, scipy | DSP, МНК, статистика | BSD | записать |
-| librosa | мел-спектры (C1) | ISC | записать |
-| scikit-learn / PyTorch | baseline ML (C1, опционально) | BSD / BSD-style | записать |
-| yaml-cpp, nlohmann/json | сценарии, протокол | MIT | записать |
+| **raylib** | 3D visualisation, window, input | zlib | pin in `CMakeLists.txt` |
+| C++17, CMake | simulator core | - | - |
+| **pyroomacoustics** | independent acoustics check (C2) | MIT | record when used |
+| numpy, scipy | DSP, least squares, statistics | BSD | record |
+| librosa | mel spectra (C1) | ISC | record |
+| scikit-learn / PyTorch | ML baseline (C1, optional) | BSD / BSD-style | record |
+| yaml-cpp, nlohmann/json | scenarios, protocol | MIT | record |
 
-Для воспроизводимости - в каждой записи результата указываем git hash, версии пакетов (`pip freeze`) и seed
+For reproducibility, every result record states the git hash, package versions (`pip freeze`) and seed.
 
-## 9.4 Предлагаемое железо (для будущей физической версии)
+## 9.4 Proposed hardware (for a future physical version)
 
-Ничего не покупаем и не собираем. Ниже **требуемые возможности**, конкретные модели приведены как примеры.
+We buy and build nothing. Below are the **required capabilities**; specific models are given as examples.
 
-| Компонент | Требуемая возможность | Пример | Статус |
+| Component | Required capability | Example | Status |
 |---|---|---|---|
-| Indoor-квадрокоптер | ~1 кг, защита винтов, полёт без GPS, открытый автопилот | PX4 / ArduPilot платформа (например, Holybro PX4 Vision) | design assumption |
-| Позиционирование indoor | ошибка <= 0.1-0.2 м | optical flow + ToF / UWB / mocap арены | design assumption |
-| Микрофон | цифровой MEMS, >= 48 kHz, SNR >= 60 dB | InvenSense ICS-43434 (I^2 S) | характеристики [TO VERIFY] по datasheet |
-| Бортовой компьютер | запись аудио + телеметрии | Raspberry Pi класса 4/5 | design assumption |
-| Ультразвуковой дальномер | 0.2-5 м | типовые сонары 40 kHz | design assumption |
-| Эталонный шумомер | класс 1 (IEC 61672) | - | для организаторов |
-| Имитаторы машин | воспроизведение сигнатур с калиброванным уровнем | активные мониторы | design assumption |
+| Indoor quadcopter | ~1 kg, propeller guards, GPS-denied flight, open autopilot | PX4 / ArduPilot platform (e.g. Holybro PX4 Vision) | design assumption |
+| Indoor positioning | error <= 0.1-0.2 m | optical flow + ToF / UWB / arena motion capture | design assumption |
+| Microphone | digital MEMS, >= 48 kHz, SNR >= 60 dB | InvenSense ICS-43434 (I²S) | specifications [TO VERIFY] against datasheet |
+| Onboard computer | audio + telemetry recording | Raspberry Pi 4/5 class | design assumption |
+| Ultrasonic rangefinder | 0.2-5 m | typical 40 kHz sonars | design assumption |
+| Reference sound level meter | class 1 (IEC 61672) | - | for organisers |
+| Machine simulators | playback of signatures at a calibrated level | active monitors | design assumption |
 
-## 9.5 Нормативные ссылки
+## 9.5 Regulatory references
 
-| Документ | Для чего |
+| Document | Used for |
 |---|---|
-| Directive 2003/10/EC (шум на рабочем месте) | 80 / 85 dB(A) action values, 87 dB(A) limit -> мотивация сценария |
-| ISO 9613-1 | поглощение звука в воздухе |
-| IEC 61672-1 | класс шумомера для эталона |
-| ISO 17359 / ISO 20816 | контекст condition monitoring и вибродиагностики |
-| Regulation (EU) 2019/947 + правила ULC (Польша) | регулирование полётов, применимость к indoor [TO VERIFY] |
+| Directive 2003/10/EC (noise at work) | 80 / 85 dB(A) action values, 87 dB(A) limit -> scenario motivation |
+| ISO 9613-1 | atmospheric sound absorption |
+| IEC 61672-1 | sound level meter class for ground truth |
+| ISO 17359 / ISO 20816 | condition monitoring and vibration diagnostics context |
+| Regulation (EU) 2019/947 + ULC rules (Poland) | flight regulation, applicability to indoor [TO VERIFY] |

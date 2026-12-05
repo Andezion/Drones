@@ -1,101 +1,101 @@
-# 3. Правила и ограничения
+# 3. Rules and constraints
 
-Принцип - **общие условия у всех одинаковые, а решение (алгоритмы, тактика, обработка) команда выбирает свободно** Каждое ограничение ниже имеет причину, она указана в колонке "Зачем"
+Principle: **general conditions are the same for everyone, while the solution (algorithms, tactics, processing) is chosen freely by the team.** Every constraint below has a reason, given in the "Why" column.
 
-## 3.1 Общие условия (одинаковы для всех)
+## 3.1 General conditions (identical for all)
 
-| Что | Правило | Зачем |
+| What | Rule | Why |
 |---|---|---|
-| Платформа | официальная версия симулятора, одинаковые параметры дрона | сравнимость |
-| Сценарии | 2 зачётных сценария, одинаковые для всех команд, скрыты до старта | честность, нельзя подготовиться под конкретную карту |
-| Железо для запуска | организаторский ПК | исключить преимущество в вычислительной мощности |
-| Время | 15 мин симуляционного времени на попытку | ограничение "смены" обхода |
-| Энергия | батарея дрона =~ 40 Wh `[ASSUMPTION]` | реалистичный компромисс "время в воздухе / качество измерений" |
+| Platform | official simulator version, identical drone parameters | comparability |
+| Scenarios | 2 scored scenarios, identical for all teams, hidden until the start | fairness, no preparing for a specific map |
+| Run hardware | organiser's PC | removes any advantage in computing power |
+| Time | 15 min of simulation time per attempt | limit of an inspection "shift" |
+| Energy | drone battery ≈ 40 Wh `[ASSUMPTION]` | realistic trade-off between airtime and measurement quality |
 
-## 3.2 Что разрешено
+## 3.2 What is allowed
 
-- **Два способа управления:**
-  - *Autonomous*: программа команды управляет дроном через API
-  - *Manual*: пилот управляет через интерфейс, который показывает **только** акустическую информацию (спектрограмма, индикаторы уровня, "эхо-карта"), без вида сверху
-  Обе категории идут в общем зачёте. За автономность бонус не начисляется, но сделать её выгодно, потому что она экономит время. *(Может быть, стоит сделать два отдельных зачёта, смотри [risks.md](risks.md))*
-- Любые языки, библиотеки, DSP-методы и ML-модели
-- Обучение на любых открытых датасетах, на тренировочных сценариях и на собственных записях
-- Предобработка, фильтры, свои модели шума дрона
+- **Two control methods:**
+  - *Autonomous*: the team's program controls the drone through the API
+  - *Manual*: a pilot controls it through an interface that shows **only** acoustic information (spectrogram, level indicators, "echo map"), with no top-down view
+  Both categories share one ranking. No bonus is awarded for autonomy, but it pays off because it saves time. *(It may be worth having two separate rankings, see [risks.md](risks.md))*
+- Any languages, libraries, DSP methods and ML models
+- Training on any open datasets, on the training scenarios and on own recordings
+- Preprocessing, filters, own drone noise models
 
-## 3.3 Что запрещено
+## 3.3 What is prohibited
 
-| Запрещено | Последствие |
+| Prohibited | Consequence |
 |---|---|
-| Чтение файлов сценария, памяти симулятора, любой доступ к эталонным ответам | дисквалификация |
-| Модификация симулятора или его конфигурации | дисквалификация |
-| Помощь людей вне команды во время попытки | дисквалификация |
-| Использование данных из "вида организатора" (spectator view) | дисквалификация |
-| Ручное редактирование измерений в отчёте задним числом | обнуление попытки |
+| Reading scenario files or simulator memory, any access to ground-truth answers | disqualification |
+| Modifying the simulator or its configuration | disqualification |
+| Help from people outside the team during an attempt | disqualification |
+| Using data from the "organiser view" (spectator view) | disqualification |
+| Manual after-the-fact editing of measurements in the report | attempt scores zero |
 
-Разрешённые входы во время попытки - аудио с микрофона, эхо-дальномер, IMU / оценка позиции (с шумом), телеметрия моторов (обороты, ток), уровень батареи
+Inputs allowed during an attempt: microphone audio, echo rangefinder, IMU / position estimate (with noise), motor telemetry (RPM, current), battery level.
 
-## 3.4 Время и попытки
+## 3.4 Time and attempts
 
-| Этап | Длительность |
+| Stage | Duration |
 |---|---|
-| Подготовка (dev kit) | 2 недели до соревнования |
-| Настройка на месте | 30 мин на организаторском ПК |
-| Попытка | 15 мин симуляционного времени |
-| Сдача отчёта | <= 10 мин после окончания попытки |
-| Число попыток | 1 тренировочная (необязательная) + 2 зачётные, на **разных** сценариях, итог считается как **среднее** зачётных |
-| Дрон | один на весь турнир, **износ переносится** между раундами, включая тренировочный (смотри [drone_wear.md](drone_wear.md)) |
-| Обслуживание | между раундами, 3 жетона на турнир (замена винтов / мотора / батареи) |
+| Preparation (dev kit) | 2 weeks before the competition |
+| On-site setup | 30 min on the organiser's PC |
+| Attempt | 15 min of simulation time |
+| Report submission | <= 10 min after the end of the attempt |
+| Number of attempts | 1 training (optional) + 2 scored, on **different** scenarios; the result is the **average** of the scored ones |
+| Drone | one for the whole tournament, **wear carries over** between rounds, including the training one (see [drone_wear.md](drone_wear.md)) |
+| Maintenance | between rounds, 3 tokens per tournament (replace propellers / motor / battery) |
 
-Среднее по двум разным сценариям снижает роль везения с конкретной расстановкой. "Лучшую из двух" не используем, потому что она поощряет рискованную тактику
+Averaging over two different scenarios reduces the role of luck with a particular layout. We do not use "best of two" because it encourages risky tactics.
 
-**Поломки дрона** случайны, но честны - случайные числа общие для всех команд, поэтому одинаковое поведение даёт одинаковые поломки. Модель износа публикуется заранее
+**Drone failures** are random but fair - random numbers are shared by all teams, so identical behaviour gives identical failures. The wear model is published in advance.
 
-**Режим lockstep (для autonomous).** Симулятор ждёт ответа программы на каждом такте, но программа не может тратить больше 50 мс реального времени на такт (средний бюджет). Так результат не зависит от скорости ПК, а тяжёлые вычисления нельзя "бесплатно" спрятать в паузе
+**Lockstep mode (for autonomous).** The simulator waits for the program's response on every tick, but the program may not spend more than 50 ms of real time per tick (average budget). This way the result does not depend on PC speed, and heavy computation cannot be hidden "for free" in a pause.
 
-## 3.5 Рестарт и завершение попытки
+## 3.5 Restart and end of an attempt
 
-| Ситуация | Решение |
+| Situation | Decision |
 |---|---|
-| Сбой симулятора / ПК организатора (не по вине команды) | рестарт того же сценария с нуля, без штрафа |
-| Сбой программы команды в первые 2 мин | 1 рестарт, штраф -5 баллов |
-| Сбой программы команды позже | попытка продолжается, дрон в режиме Hold (зависание, затем автопосадка), можно взять ручное управление |
-| Батарея < 5% | принудительный Return-to-home, если дрон не долетает, фиксируется аварийная посадка |
-| Тяжёлое столкновение / падение | попытка завершена, данные до этого момента засчитываются |
-| Мягкий отказ из-за износа | дрон в Hold, команда решает, продолжать или вернуться. Рестарта нет |
-| Жёсткий отказ из-за износа | попытка завершена, данные засчитываются, штраф безопасности только при игнорировании предупреждений ([13 параграф 13.4](drone_wear.md#134-как-поломка-влияет-на-попытку-и-баллы)). **Рестарта нет** - поломка - часть задачи, а не сбой организаторов |
-| Preventive abort (вернулся и сел на базе досрочно) | попытка завершена, данные засчитываются |
-| Команда сама объявляет "stop" | попытка завершена, данные засчитываются |
-| Истёк лимит 15 мин | попытка завершена, если дрон не на площадке, баллы за возврат не начисляются |
+| Simulator / organiser PC failure (not the team's fault) | restart of the same scenario from scratch, no penalty |
+| Team program crash in the first 2 min | 1 restart, penalty -5 points |
+| Team program crash later | the attempt continues, the drone goes to Hold mode (hover, then auto-landing), manual control can be taken |
+| Battery < 5% | forced Return-to-home; if the drone cannot make it, an emergency landing is recorded |
+| Severe collision / fall | attempt over, data up to that moment counts |
+| Soft failure due to wear | drone in Hold, the team decides whether to continue or return. No restart |
+| Hard failure due to wear | attempt over, data counts, safety penalty only if warnings were ignored ([section 13.4](drone_wear.md#134-how-a-failure-affects-the-attempt-and-score)). **No restart** - a failure is part of the task, not an organiser fault |
+| Preventive abort (returned and landed at base early) | attempt over, data counts |
+| Team announces "stop" itself | attempt over, data counts |
+| 15 min limit expired | attempt over; if the drone is not on the pad, return points are not awarded |
 
-## 3.6 Безопасность (в симуляции - прообраз физических правил)
+## 3.6 Safety (in simulation - a prototype of physical rules)
 
-| Правило | Значение | Обоснование для реального цеха |
+| Rule | Value | Justification for a real hall |
 |---|---|---|
-| Геозона (потолок) | <= 4 м над полом | не задевать кран-балки, освещение |
-| Минимальная дистанция до машины | >= 1.0 м от корпуса | вращающиеся части, горячие поверхности |
-| Скорость | <= 2 м/с | тормозной путь в помещении |
-| Зоны запрета | вход запрещён | проход персонала, выхлоп, открытые ремни |
-| Посадка | только на площадке старта или perch pads | не садиться на работающее оборудование |
-| Аварийный стоп | команда организатора "kill" исполняется немедленно | стандарт для любых испытаний |
+| Geofence (ceiling) | <= 4 m above the floor | avoid crane beams and lighting |
+| Minimum distance to a machine | >= 1.0 m from the casing | rotating parts, hot surfaces |
+| Speed | <= 2 m/s | indoor braking distance |
+| No-fly zones | entry prohibited | personnel walkway, exhaust, exposed belts |
+| Landing | only on the start pad or perch pads | no landing on running equipment |
+| Emergency stop | the organiser's "kill" command is executed immediately | standard for any testing |
 
-## 3.7 Штрафы и дисквалификация
+## 3.7 Penalties and disqualification
 
-| Нарушение | Штраф |
+| Violation | Penalty |
 |---|---|
-| Касание препятствия (лёгкое, скорость < 0.5 м/с) | -2 балла безопасности |
-| Вход в зону запрета | -3 балла безопасности за каждый вход |
-| Нарушение минимальной дистанции к машине (> 2 с) | -1 балл безопасности |
-| Превышение скорости / геозоны (> 2 с) | -1 балл безопасности |
-| Тяжёлое столкновение / падение | безопасность = 0, попытка завершена |
-| Не вернулся на площадку | эффективность = 0 |
-| Отчёт опоздал <= 5 мин | -5 баллов от итога, позже -> отчёт не принимается |
-| Обращение к эталону / модификация ПО | **дисквалификация** |
-| >= 3 тяжёлых нарушения за соревнование или игнорирование команды "kill" | **дисквалификация** |
+| Touching an obstacle (light, speed < 0.5 m/s) | -2 safety points |
+| Entering a no-fly zone | -3 safety points per entry |
+| Violating the minimum distance to a machine (> 2 s) | -1 safety point |
+| Exceeding speed / geofence (> 2 s) | -1 safety point |
+| Severe collision / fall | safety = 0, attempt over |
+| Did not return to the pad | efficiency = 0 |
+| Report late by <= 5 min | -5 points from the total; later -> report not accepted |
+| Accessing ground truth / modifying software | **disqualification** |
+| >= 3 severe violations during the competition, or ignoring the "kill" command | **disqualification** |
 
-## 3.8 Что нужно решить для будущей физической версии
+## 3.8 What needs to be solved for a future physical version
 
-Сейчас всё в симуляции. **Описанный физический сценарий не является разрешением на полёты.** Для реального соревнования понадобится:
-- согласование с организаторами и владельцем помещения; проверить, как полёты в закрытых помещениях регулируются в Польше и ЕС (Regulation (EU) 2019/947, ULC) Предварительно indoor-полёты не входят в рамки EASA, но это `[ASSUMPTION, проверить]`
-- защита винтов (prop guards), сетчатое ограждение арены, kill switch у судьи
-- имитаторы машин (динамики, воспроизводящие подготовленные сигнатуры) вместо реального оборудования
-- эталонные измерения шумомером класса 1, сделанные организаторами до соревнования
+Currently everything is simulated. **The physical scenario described is not a permission to fly.** A real competition would require:
+- agreement with the organisers and the owner of the premises; checking how indoor flights are regulated in Poland and the EU (Regulation (EU) 2019/947, ULC). Preliminarily, indoor flights are outside the EASA scope, but this is `[ASSUMPTION, verify]`
+- propeller guards, a netted arena enclosure, a kill switch held by the judge
+- machine simulators (loudspeakers playing prepared signatures) instead of real equipment
+- reference measurements with a class 1 sound level meter, made by the organisers before the competition
