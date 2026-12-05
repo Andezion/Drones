@@ -1,27 +1,27 @@
-# Acoustic Drone Inspector - главная идея
+# Acoustic Drone Inspector - main idea
 
-## В одном абзаце
+## In one paragraph
 
-Мы создаём 3д симулятор промышленного помещения и полёта дрона в нём. Внутри стоят электродвигатели, насосы, вентиляторы, компрессоры и другие промышленные установки, у каждой свой акустический профиль. Часть установок исправна, у части искусственно смоделированы неисправности. Участник управляет дроном, у которого **нет камеры** - об окружающем пространстве он узнаёт только через акустический сенсор. Задача это исследовать цех, найти оборудование, определить его состояние и составить отчёт
+We are building a 3D simulator of an industrial room and of a drone flying in it. Inside are electric motors, pumps, fans, compressors and other industrial units, each with its own acoustic profile. Some units are healthy, others have artificially modelled faults. The participant controls a drone that has **no camera** - it learns about its surroundings only through an acoustic sensor. The task is to explore the hall, find the equipment, determine its condition and write a report.
 
-Визуальный стиль будет типа тёмное помещение, простая геометрия, светящиеся акустические волны, цветовые индикаторы и спектрограммы. Пространство "проявляется" по мере того, как дрон его слышит (эхо, источники звука)
+The visual style is a dark room, simple geometry, glowing acoustic waves, colour indicators and spectrograms. The space "appears" as the drone hears it (echoes, sound sources).
 
-## Что это за соревнование
+## What kind of competition this is
 
-- **Формат:** одна и та же скрытая площадка (сценарий) для всех команд, 3 официальных зачётных попытки, каждая с разными неисправностями. Команды заранее знают, что в цехе есть исправные и неисправные машины, но не знают, какие именно. Реузльтаты оцениваются по количеству найденных неисправностей, точности их локализации и правильности классификации. Подробнее в [scoring.md](scoring.md)
-- **Что делают команды:** просто играют в нашу игру и смотрят что будет. Либо играть вручную, либо вставлять свой код
-- **Что оценивается:** правильно ли найдены неисправные машины, правильно ли определён тип неисправности, точность координат, качество измерений, эффективность, безопасность и скорость. Подробности в [scoring.md](scoring.md)
+- **Format:** the same hidden arena (scenario) for all teams, 3 official scored attempts, each with different faults. Teams know in advance that the hall contains healthy and faulty machines, but not which ones. Results are judged by the number of faults found, the accuracy of their localisation and the correctness of their classification. See [scoring.md](scoring.md).
+- **What teams do:** play our game and see what happens. Either play manually or plug in their own code.
+- **What is scored:** whether faulty machines are found correctly, whether the fault type is correct, coordinate accuracy, measurement quality, efficiency, safety and speed. Details in [scoring.md](scoring.md).
 
-## Почему это интересно и честно
+## Why this is interesting and fair
 
-| Вопрос задания | Наш ответ |
+| Task question | Our answer |
 |---|---|
-| Какая промышленная проблема? | Обходы оборудования "на слух" долгие, проходят в шуме выше 85 dB(A) и в труднодоступных местах. Подробнее в [industrial_scenario.md](industrial_scenario.md) |
-| Зачем дрон? | Мобильная точка измерения - долетает до оборудования под потолком, за ограждениями, в опасных зонах, и измеряет в нескольких точках, что позволяет локализовать источник |
-| Как учитывается шум самого дрона? | Шум винтов смоделирован в симуляторе. Команды выбирают, слушать ли в зависании (с фильтрацией) или садиться и глушить моторы. Смотри [drone.md](drone.md) |
-| Как доказываем осуществимость? | Реальные записи (датасет MIMII) + независимая акустическая модель (pyroomacoustics) + анализ времени и энергии. Смотри [validation_plan.md](validation_plan.md) |
+| What is the industrial problem? | Equipment inspection rounds "by ear" are slow, take place in noise above 85 dB(A) and in hard-to-reach places. See [industrial_scenario.md](industrial_scenario.md) |
+| Why a drone? | A mobile measurement point - it reaches equipment under the ceiling, behind guards and in hazardous zones, and measures at several points, which makes source localisation possible |
+| How is the drone's own noise handled? | Propeller noise is modelled in the simulator. Teams choose whether to listen while hovering (with filtering) or to land and stop the motors. See [drone.md](drone.md) |
+| How do we prove feasibility? | Real recordings (MIMII dataset) + independent acoustic model (pyroomacoustics) + time and energy analysis. See [validation_plan.md](validation_plan.md) |
 
-## Чего мы НЕ утверждаем
+## What we do NOT claim
 
-- Мы не утверждаем, что уже существует реальный дрон, способный это сделать - это нужно отдельно проверять на железе
-- Результаты в упрощённой симуляции не доказывают работу в реальном цехе. Мы явно перечисляем, что симуляция опускает (смотри [industrial_scenario.md](industrial_scenario.md#что-симуляция-представляет-и-что-опускает))
+- We do not claim that a real drone capable of this already exists - that has to be verified separately on hardware.
+- Results in a simplified simulation do not prove that it works in a real hall. We explicitly list what the simulation omits (see [industrial_scenario.md](industrial_scenario.md#what-the-simulation-represents-and-what-it-omits)).

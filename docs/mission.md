@@ -1,47 +1,50 @@
-# 2. Миссия соревнования
+# 2. Competition mission
 
-## Цель команды
+## Team objective
 
-> За ограниченное время и с ограниченным запасом энергии обследовать цех, найти все установки, определить, какие из них неисправны и чем, и сдать проверяемый отчёт **без нарушений безопасности**!!
+> With limited time and limited energy, inspect the hall, find all units, determine which of them are faulty and how, and submit a verifiable report **without safety violations**.
 
-## Роль дрона
+## Role of the drone
 
-Дрон служит **мобильной акустической лабораторией**:
-- переносит микрофон к оборудованию и измеряет в нескольких точках
-- "видит" пространство только через эхо (акустический дальномер) и карту, которую строит сам
-- записывает телеметрию, которая доказывает, где и как было сделано каждое измерение
+The drone serves as a **mobile acoustic laboratory**:
+- carries the microphone to the equipment and measures at several points
+- "sees" the space only through echoes (acoustic rangefinder) and the map it builds itself
+- records telemetry that proves where and how each measurement was made
 
-У дрона **нет камеры**, и **карта расстановки машин заранее не выдаётся** (известен только контур зала, зоны запрета и точка старта)
+The drone has **no camera**, and **the machine layout map is not provided in advance** (only the hall outline, no-fly zones and start point are known).
 
-## Что получают команды
+## What teams receive
 
-**До соревнования**:
-- симулятор + API (смотри [simulator.md](simulator.md))
-- характеристики дрона и микрофона (смотри [drone.md](drone.md))
-- **каталог типов машин и неисправностей** с описанием и примерами звука (смотри [acoustic_model.md](acoustic_model.md))
-- 5 **тренировочных сценариев** с открытыми ответами
-- формат отчёта и скрипт подсчёта баллов (чтобы команды могли проверить себя)
+**Before the competition:**
+- simulator + API (see [simulator.md](simulator.md))
+- drone and microphone specifications (see [drone.md](drone.md))
+- **catalogue of machine and fault types** with descriptions and sound examples (see [acoustic_model.md](acoustic_model.md))
+- 5 **training scenarios** with open answers
+- report format and scoring script (so teams can check themselves)
 
-**Перед попыткой:**
-- контур зала, точка старта / посадки, зоны запрета, положение посадочных площадок (perch pads)
-- диапазон числа машин (например, "от 6 до 10")
+**Before an attempt:**
+- hall outline, take-off / landing point, no-fly zones, perch pad positions
+- range of the number of machines (e.g. "6 to 10")
 
-**Не сообщается:** положения машин, их точное число, какие неисправны, тип неисправности
+**Not disclosed:** machine positions, their exact number, which are faulty, fault type
 
-## Последовательность миссии
+## Mission sequence
 
-![что_происходит](photos/mission.png)
+```mermaid
+flowchart LR
+    S0["0. Start<br/>Pre-check"] --> S1["1. Survey<br/>Flight + Ping"] --> S2["2. Localisation<br/>Measurements at<br/>several points"] --> S3["3. Measurement<br/>Listen: hover/perch"] --> S4["4. Return<br/>and landing"] --> S5["5. Report<br/>JSON"]
+```
 
-| Шаг | Что происходит | Режим дрона |
+| Step | What happens | Drone mode |
 |---|---|---|
-| 0. Pre-flight | проверка батареи и сенсоров, калибровка фона в точке старта (дрон стоит, моторы выключены) | Listen (на земле) |
-| 1. Разведка | облёт зала, построение карты препятствий по эху, поиск направлений, где громче | Flight + Ping |
-| 2. Локализация | замеры уровня в нескольких точках вокруг подозрительной зоны, оценка координат источника | Flight + Listen (hover) |
-| 3. Измерение | качественная запись у каждой машины (>= 5 с в зависании или посадка на perch pad) | Listen |
-| 4. Возврат | возвращение на площадку старта до истечения времени или энергии | Flight |
-| 5. Отчёт | загрузка отчёта в установленном формате в течение 10 минут после посадки | - |
+| 0. Pre-flight | battery and sensor check, background calibration at the start point (drone on the ground, motors off) | Listen (on the ground) |
+| 1. Survey | fly around the hall, build an obstacle map from echoes, find directions where it is louder | Flight + Ping |
+| 2. Localisation | level measurements at several points around a suspicious area, source coordinate estimate | Flight + Listen (hover) |
+| 3. Measurement | quality recording at each machine (>= 5 s hovering, or landing on a perch pad) | Listen |
+| 4. Return | return to the start pad before time or energy runs out | Flight |
+| 5. Report | upload the report in the defined format within 10 minutes after landing | - |
 
-## Формат отчёта (машиночитаемый)??
+## Report format (machine-readable)
 
 ```json
 {
@@ -63,15 +66,15 @@
 }
 ```
 
-`id` назначает команда. Сопоставление с машинами из эталона идёт по ближайшей позиции. Подробно в [scoring.md](scoring.md)
+The team assigns `id`. Matching with ground-truth machines is done by nearest position. Details in [scoring.md](scoring.md).
 
-## Условия успешного завершения
+## Successful completion conditions
 
-Попытка считается **завершённой (valid)**, если:
-1. дрон вернулся и сел в зоне посадки до истечения лимита времени (15 мин симуляционного времени)
-2. не было тяжёлых нарушений безопасности (смотри [rules.md](rules.md))
-3. отчёт сдан вовремя и корректно парсится
+An attempt is **valid** if:
+1. the drone returned and landed in the landing zone before the time limit (15 min of simulation time)
+2. there were no severe safety violations (see [rules.md](rules.md))
+3. the report was submitted on time and parses correctly
 
-Миссия считается **успешной с точки зрения техобслуживания**, если в отчёте **найдены все неисправные машины**, а у каждого вывода есть подтверждённое телеметрией измерение. Именно это отражено в весах системы баллов
+The mission is **successful from a maintenance point of view** if the report **finds all faulty machines** and every conclusion has a measurement confirmed by telemetry. This is exactly what the scoring weights reflect.
 
-Если дрон не вернулся (батарея, авария), попытка не обнуляется полностью: измерения, сделанные до этого, засчитываются, но команда теряет баллы за безопасность и эффективность. То есть частичные данные реального обхода тоже имеют ценность!!
+If the drone did not return (battery, crash), the attempt is not zeroed completely: measurements made before that count, but the team loses points for safety and efficiency. In other words, partial data from a real inspection round also has value.

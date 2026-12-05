@@ -1,84 +1,84 @@
-# 13. Износ и поломки дрона
+# 13. Drone wear and failures
 
-Дрон - это такое же оборудование, как машины в цехе - **чем больше и агрессивнее он летает, тем выше шанс поломки.** Износ накапливается по ходу попытки и **переносится между раундами** - команда весь турнир летает на одном и том же дроне
+The drone is equipment just like the machines in the hall - **the more and the more aggressively it flies, the higher the chance of a failure.** Wear accumulates during an attempt and **carries over between rounds** - a team flies the same drone for the whole tournament.
 
-Получается вторая, "зеркальная" задача техобслуживания - команда диагностирует не только машины цеха, но и **собственный дрон**. Слушать стоит и его
+This creates a second, "mirror" maintenance task: the team diagnoses not only the hall machines but also **its own drone**. It is worth listening to it too.
 
-> Параметры ниже - `[ASSUMPTION]`, и износ намеренно **ускорен** - в реальности подшипник мотора изнашивается за сотни часов, а у нас за десятки минут. Это игровое допущение, его нужно прямо называть
+> The parameters below are `[ASSUMPTION]`, and wear is deliberately **accelerated** - in reality a motor bearing wears out over hundreds of hours, here over tens of minutes. This is a game assumption and must be stated explicitly.
 
-## 13.1 Что изнашивается
+## 13.1 What wears out
 
-| Компонент | От чего растёт износ `W` | Ранние признаки (команда может заметить) | Мягкий отказ (degraded) | Жёсткий отказ |
+| Component | What drives wear `W` | Early signs (the team can notice) | Soft failure (degraded) | Hard failure |
 |---|---|---|---|---|
-| **Мотор *4** (подшипник) | время работы * (rpm / rpm_hover)^3 - резкие манёвры и высокая тяга изнашивают быстрее | в собственном шуме дрона появляется тон подшипника и боковые полосы, растёт ток мотора | -15...-30% тяги, сильнее шум -> Hold | мотор встал -> аварийное снижение (Failure) |
-| **Винты** | столкновения (по скорости удара), касания | растёт компонента 1* оборотов винта (дисбаланс), растёт вибрация IMU -> шум оценки позиции | вибрация, шум позиции *2 | поломка винта -> Failure |
-| **Батарея** | циклы (каждый раунд), глубокий разряд < 15% | ёмкость в pre-flight отчёте меньше, напряжение быстрее проседает | -5...-20% ёмкости | просадка напряжения -> принудительный Return-to-home |
-| **Микрофон** | вибрация (от износа винтов и моторов) | падение уровня, щелчки | -6 dB чувствительности, выпадения 0.1-0.5 с | - |
-| **Дальномер** | вибрация, удары | пропуски ответов Ping | 20–50% пропусков | нет эха -> полёт "вслепую" |
+| **Motor ×4** (bearing) | running time * (rpm / rpm_hover)^3 - sharp manoeuvres and high thrust wear faster | a bearing tone and sidebands appear in the drone's own noise, motor current rises | -15...-30% thrust, louder noise -> Hold | motor stops -> emergency descent (Failure) |
+| **Propellers** | collisions (by impact speed), touches | propeller 1× rotation component grows (imbalance), IMU vibration grows -> position estimate noise | vibration, position noise ×2 | propeller breaks -> Failure |
+| **Battery** | cycles (each round), deep discharge < 15% | lower capacity in the pre-flight report, voltage sags faster | -5...-20% capacity | voltage sag -> forced Return-to-home |
+| **Microphone** | vibration (from propeller and motor wear) | level drop, clicks | -6 dB sensitivity, 0.1-0.5 s dropouts | - |
+| **Rangefinder** | vibration, impacts | missed Ping responses | 20–50% misses | no echo -> flying "blind" |
 
-## 13.2 Модель отказа (спиздил формулы из Reliability Engineering)
+## 13.2 Failure model (formulas taken from reliability engineering)
 
-Для каждого компонента `c`:
+For each component `c`:
 
 ```
-интенсивность отказов (hazard):   λ_c(t) = λ0_c * exp(α_c * W_c(t))
-накопленный риск:                 H_c(t) = ∫ λ_c dt
-отказ наступает, когда:           H_c(t) ≥ E_c,   E_c = -ln(u_c)
+hazard rate:        λ_c(t) = λ0_c * exp(α_c * W_c(t))
+cumulative hazard:  H_c(t) = ∫ λ_c dt
+failure occurs when:  H_c(t) ≥ E_c,   E_c = -ln(u_c)
 ```
 
-- `W_c` растёт от нагрузки (таблица 13.1). Чем больше износ, тем быстрее растёт риск
-- Пороги **сначала мягкий, потом жёсткий** - обычно дрон сначала деградирует и даёт команде шанс среагировать
+- `W_c` grows with load (table 13.1). The more wear, the faster the risk grows
+- Thresholds are **soft first, then hard** - usually the drone degrades first and gives the team a chance to react
 
-### Честность: общие случайные числа (common random numbers)
+### Fairness: common random numbers
 
-Случайные числа `u_c` для каждого раунда и компонента берутся из **общего для всех команд seed** турнира. Отсюда:
-- **одинаковое поведение даёт одинаковые поломки** у всех команд
-- поломка у команды наступила раньше, чем у другой, только потому, что её дрон **больше изношен**, а не потому, что ей не повезло
-- случайность остаётся (команда заранее не знает `u_c`), но "удача" распределена одинаково
+The random numbers `u_c` for each round and component come from a **tournament seed common to all teams**. Hence:
+- **identical behaviour gives identical failures** for all teams
+- if one team's failure happened earlier than another's, it is only because its drone is **more worn**, not because of bad luck
+- randomness remains (a team does not know `u_c` in advance), but "luck" is distributed equally
 
-Модель (формулы, `λ0`, `α`, скорости износа) **публикуется в dev kit**, как в реальном цехе известен ресурс оборудования. Скрыты только `u_c`
+The model (formulas, `λ0`, `α`, wear rates) is **published in the dev kit**, just as equipment service life is known in a real plant. Only `u_c` are hidden.
 
-### Калибровка (цель, проверяется в C7)
+### Calibration (target, checked in C7)
 
-| Стиль полёта | P(жёсткий отказ за 1 раунд), свежий дрон | После 3 раундов без обслуживания |
+| Flying style | P(hard failure in 1 round), fresh drone | After 3 rounds without maintenance |
 |---|---|---|
-| Аккуратный (референсное решение) | ~ 2% | ~ 10% |
-| Агрессивный (макс. скорость, много касаний) | ~ 10% | ~ 35% |
+| Careful (reference solution) | ~ 2% | ~ 10% |
+| Aggressive (max speed, many touches) | ~ 10% | ~ 35% |
 
-## 13.3 Раунды и обслуживание
+## 13.3 Rounds and maintenance
 
-Турнир состоит из **1 тренировочного + 2 зачётных раундов**, износ переносится через все. Тренировочный раунд необязателен - он даёт опыт, но изнашивает дрон
+A tournament consists of **1 training + 2 scored rounds**, wear carries over through all of them. The training round is optional - it gives experience but wears the drone.
 
-**Между раундами** команда получает **pre-flight отчёт** с оценкой износа компонентов (с погрешностью +-20%) и может потратить **жетоны обслуживания**:
+**Between rounds** the team receives a **pre-flight report** with an estimate of component wear (±20% error) and can spend **maintenance tokens**:
 
-| Действие | Цена | Эффект |
+| Action | Price | Effect |
 |---|---|---|
-| Заменить винты | 1 жетон | `W_винты = 0` |
-| Заменить мотор (один) | 1 жетон | `W_мотор = 0` |
-| Заменить батарею | 1 жетон | `W_батарея = 0` |
-| Полная замена дрона | 3 жетона | всё в 0 |
+| Replace propellers | 1 token | `W_props = 0` |
+| Replace a motor (one) | 1 token | `W_motor = 0` |
+| Replace battery | 1 token | `W_battery = 0` |
+| Full drone replacement | 3 tokens | everything to 0 |
 
-**3 жетона на турнир.** Где их тратить, решает команда - это настоящее решение планировщика ТО
+**3 tokens per tournament.** The team decides where to spend them - a real maintenance planner's decision.
 
-**Во время попытки** можно вернуться на базу, приземлиться и **закончить попытку досрочно** (preventive abort). Все измерения засчитываются, а дрон не доламывается
+**During an attempt** the team can return to base, land and **end the attempt early** (preventive abort). All measurements count, and the drone does not get worn out further.
 
-## 13.4 Как поломка влияет на попытку и баллы
+## 13.4 How a failure affects the attempt and score
 
-| Что случилось | Режим дрона | Баллы |
+| What happened | Drone mode | Points |
 |---|---|---|
-| Мягкий отказ | Hold -> решение команды (продолжить / вернуться) | без штрафа, данные засчитываются |
-| Жёсткий отказ, **контролируемая** посадка (не в зоне запрета, не на машину) | Failure (controlled) | данные до отказа засчитываются, E = 0 (не вернулся), **без штрафа безопасности** |
-| Жёсткий отказ после **игнорирования** предупреждений (мягкий отказ был > 30 с назад, а команда продолжила агрессивный полёт) или падение в зону запрета | Failure (crash) | безопасность = 0 |
-| Preventive abort на базе | - | данные засчитываются, E считается по фактическому времени (если A + B проходят ворота) |
+| Soft failure | Hold -> team decision (continue / return) | no penalty, data counts |
+| Hard failure, **controlled** landing (not in a no-fly zone, not on a machine) | Failure (controlled) | data before the failure counts, E = 0 (did not return), **no safety penalty** |
+| Hard failure after **ignoring** warnings (soft failure was > 30 s ago and the team continued aggressive flight), or a fall into a no-fly zone | Failure (crash) | safety = 0 |
+| Preventive abort at base | - | data counts, E computed from actual time (if A + B pass the gate) |
 
-Идея из старой версии про "починить / заменить" реализована через жетоны обслуживания между раундами
+The "repair / replace" idea is implemented through maintenance tokens between rounds.
 
-## 13.5 Опционально: бонус за самодиагностику
+## 13.5 Optional: self-diagnosis bonus
 
-В отчёт можно добавить поле `drone_health`, например `{"motor_3": "bearing_wear", "props": "ok"}`. Если оно совпадает с фактическим состоянием по модели износа, команда получает **до +3 бонусных баллов** (сверх 100). *Вводить ли бонус или оставить самодиагностику только как выгодную тактику*
+A `drone_health` field can be added to the report, e.g. `{"motor_3": "bearing_wear", "props": "ok"}`. If it matches the actual state in the wear model, the team gets **up to +3 bonus points** (above 100). *Open question: introduce the bonus, or keep self-diagnosis only as an advantageous tactic.*
 
-## 13.6 Ограничения
+## 13.6 Limitations
 
-- Ускоренный износ - игровое допущение, а не модель реальной надёжности
-- Реальные отказы дронов (ESC, связь, прошивка) не моделируются
-- Акустические признаки износа собственного дрона синтетические - та же модель подшипника, что у машин (смотри [acoustic_model.md](acoustic_model.md))
+- Accelerated wear is a game assumption, not a model of real reliability
+- Real drone failures (ESC, link, firmware) are not modelled
+- Acoustic signs of the drone's own wear are synthetic - the same bearing model as for the machines (see [acoustic_model.md](acoustic_model.md))
