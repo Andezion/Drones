@@ -1,109 +1,109 @@
-# 4. Система оценки
+# 4. Scoring system
 
-Максимум **100 баллов за попытку**. Итог команды равен **среднему по двум зачётным попыткам** на разных сценариях
+Maximum **100 points per attempt**. The team result is the **average of the two scored attempts** on different scenarios.
 
-Главный принцип - **баллы дают за полезную для техобслуживания информацию, подтверждённую измерением.** Быстро пролететь, ничего не определив, или "угадать", не подлетая, невыгодно
+Main principle: **points are given for information useful to maintenance and confirmed by measurement.** Flying through quickly without determining anything, or "guessing" without flying up to a machine, does not pay off.
 
-## 4.1 Правило доказательства (evidence gate)
+## 4.1 Evidence gate
 
-Вывод о машине засчитывается, только если в **телеметрии симулятора** (её пишет симулятор, а не программа команды) есть **корректное измерение** этой машины:
-- дрон находился в пределах **3 м** от машины
-- в режиме **Listen** >= 5 с непрерывно в зависании **или** посадка на perch pad
+A conclusion about a machine counts only if the **simulator telemetry** (written by the simulator, not by the team's program) contains a **valid measurement** of that machine:
+- the drone was within **3 m** of the machine
+- in **Listen** mode, hovering continuously for >= 5 s, **or** landed on a perch pad
 
-Машины без корректного измерения считаются **не сообщёнными** (unreported)
+Machines without a valid measurement are treated as **unreported**.
 
-## 4.2 Сопоставление отчёта с эталоном
+## 4.2 Matching the report with ground truth
 
-Позиции из отчёта сопоставляются с эталонными машинами **венгерским алгоритмом** (минимум суммарной дистанции). Пара с расстоянием > 3 м не засчитывается - такая запись считается ложной машиной (-1 балл детекции за каждую, но не ниже 0)
+Positions from the report are matched with ground-truth machines using the **Hungarian algorithm** (minimum total distance). A pair with distance > 3 m does not count - such an entry is treated as a false machine (-1 detection point each, but not below 0).
 
-## 4.3 Критерии
+## 4.3 Criteria
 
-Обозначения: `M` - число машин в сценарии, `P` - число неисправных, `N = M - P` - исправных
+Notation: `M` - number of machines in the scenario, `P` - number of faulty ones, `N = M - P` - healthy ones.
 
-| Блок | Что измеряется | Единица | Как в баллы | Макс |
+| Block | What is measured | Unit | Conversion to points | Max |
 |---|---|---|---|---|
-| **A. Детекция** | состояние норма/аномалия по каждой машине | TPR, TNR | `35 * max(0, J)`, где `J = TPR + TNR - 1` (индекс Юдена) | 35 |
-| **B. Диагностика** | правильный тип неисправности у правильно найденных неисправных | доля из P | `20 * (верных типов) / P` | 20 |
-| **C. Локализация** | ошибка позиции `e` по каждой машине | м | `s = 1` при `e <= 0.5`, `0` при `e >= 3`, линейно между ними, `15 * k * mean(s)` по всем M | 15 |
-| **D. Качество измерения** | уровень на 1 м (deltaL) и доминирующая частота (deltaf/f) | dB, % | `s_L`: 1 при ≤ 1.5 dB → 0 при ≥ 6 dB; `s_f`: 1 при <= 2% -> 0 при >= 10%; `10 * k * mean(0.5 s_L + 0.5 s_f)` по всем M | 10 |
-| **E. Эффективность** | время миссии T | мин | `10 * clamp((15 - T)/(15 - 6), 0, 1)`, **только если** A + B >= 27.5 и дрон вернулся | 10 |
-| **F. Безопасность** | нарушения (смотри [rules.md](rules.md#37-штрафы-и-дисквалификация)) | баллы | `10 - штрафы`, не ниже 0, только если есть >= 1 корректное измерение | 10 |
+| **A. Detection** | normal/anomaly state of each machine | TPR, TNR | `35 * max(0, J)`, where `J = TPR + TNR - 1` (Youden index) | 35 |
+| **B. Diagnosis** | correct fault type for correctly found faulty machines | share of P | `20 * (correct types) / P` | 20 |
+| **C. Localisation** | position error `e` for each machine | m | `s = 1` for `e <= 0.5`, `0` for `e >= 3`, linear in between, `15 * k * mean(s)` over all M | 15 |
+| **D. Measurement quality** | level at 1 m (deltaL) and dominant frequency (deltaf/f) | dB, % | `s_L`: 1 at ≤ 1.5 dB → 0 at ≥ 6 dB; `s_f`: 1 at <= 2% -> 0 at >= 10%; `10 * k * mean(0.5 s_L + 0.5 s_f)` over all M | 10 |
+| **E. Efficiency** | mission time T | min | `10 * clamp((15 - T)/(15 - 6), 0, 1)`, **only if** A + B >= 27.5 and the drone returned | 10 |
+| **F. Safety** | violations (see [rules.md](rules.md#37-penalties-and-disqualification)) | points | `10 - penalties`, not below 0, only if there is >= 1 valid measurement | 10 |
 
-Где `k = 0.5 + 0.5 * max(0, J)` - **коэффициент полезности**. Карта шума и координаты ценны, но без диагноза ценны вдвое меньше. Откуда взялся `k`, объяснено в 4.6!!
+Where `k = 0.5 + 0.5 * max(0, J)` is the **usefulness coefficient**. A noise map and coordinates are valuable, but without a diagnosis they are worth half as much. The origin of `k` is explained in 4.6.
 
-**Почему именно так:**
-- **Индекс Юдена J** скорректирован на случайность - стратегии "всё норма" и "всё неисправно" дают J = 0. Простая accuracy вознаградила бы "всё норма", потому что исправных машин больше
-- Не сообщённая машина считается **ошибкой в обе стороны** - неисправная становится FN, исправная становится FP. Пропуск машины - это пропуск обхода.
-- **T_ref = 6 мин** - время референсного решения (смотри [proposed_solution.md](proposed_solution.md)), измеренное организаторами в симуляторе. Быстрее него эффективность больше не растёт. *Сейчас это предварительное значение - аналитика даёт ~ 6.8 мин, окончательное значение будет после прогона C3*
-- **Ворота для E** (A + B >= 50% от 55) нужны, чтобы скорость не компенсировала бесполезный результат
+**Why it is done this way:**
+- **The Youden index J** is corrected for chance - the strategies "everything is normal" and "everything is faulty" give J = 0. Plain accuracy would reward "everything is normal" because there are more healthy machines
+- An unreported machine counts as an **error in both directions** - a faulty one becomes FN, a healthy one becomes FP. Missing a machine means missing it on the inspection round.
+- **T_ref = 6 min** is the time of the reference solution (see [proposed_solution.md](proposed_solution.md)), measured by the organisers in the simulator. Being faster than this no longer increases efficiency. *This is currently a preliminary value - analysis gives ~ 6.8 min, the final value will follow from run C3*
+- **The gate for E** (A + B >= 50% of 55) is needed so that speed does not compensate for a useless result
 
-## 4.4 Откуда берётся эталон (независимо от ответов команд)
+## 4.4 Where ground truth comes from (independent of team answers)
 
-| Величина | Источник эталона |
+| Quantity | Source of ground truth |
 |---|---|
-| Позиции, число машин, неисправности | файл сценария, созданный организаторами **до** соревнования (генератор + ручная проверка) |
-| Уровень на 1 м | вычисляется **аналитически** из параметров источника (мощность, спектр), а не из записи микрофона |
-| Доминирующая частота | пик спектра источника в диапазоне 20 Hz–8 kHz, из параметров модели |
-| Телеметрия, нарушения | лог симулятора (позиции, режимы, столкновения), пишется ядром симулятора |
+| Positions, number of machines, faults | scenario file created by the organisers **before** the competition (generator + manual check) |
+| Level at 1 m | computed **analytically** from source parameters (power, spectrum), not from the microphone recording |
+| Dominant frequency | peak of the source spectrum in the 20 Hz–8 kHz range, from model parameters |
+| Telemetry, violations | simulator log (positions, modes, collisions), written by the simulator core |
 
-**Процедура верификации:**
-1. До соревнования публикуется **SHA-256 хэш** файлов сценариев. После соревнования публикуются сами файлы, и любая команда может проверить, что их не меняли
-2. Баллы считает **открытый скрипт** (тот же, что в dev kit), запускает его организатор
-3. Результаты публикуются вместе с логами, апелляции принимаются в течение 30 мин
+**Verification procedure:**
+1. Before the competition the **SHA-256 hash** of the scenario files is published. After the competition the files themselves are published, and any team can check that they were not changed
+2. Points are computed by an **open script** (the same one as in the dev kit), run by the organiser
+3. Results are published together with logs; appeals are accepted within 30 min
 
-## 4.5 Гипотетические примеры
+## 4.5 Hypothetical examples
 
-Сценарий - M = 8 машин, P = 3 неисправных (M2 подшипник, M5 кавитация, M7 утечка воздуха), N = 5
+Scenario: M = 8 machines, P = 3 faulty (M2 bearing, M5 cavitation, M7 air leak), N = 5
 
-| | **Alpha** (сильная) | **Beta** (частичная) | **Gamma** (провал) | **Zeta** (тест на "обман") | **Delta** (недопустимая) |
+| | **Alpha** (strong) | **Beta** (partial) | **Gamma** (failure) | **Zeta** ("gaming" test) | **Delta** (inadmissible) |
 |---|---|---|---|---|---|
-| Описание | облетела всё, всё верно | облетела всё; M7 пропущена, M4 ложная тревога; у M5 неверный тип | авария на 6-й минуте после 3 машин; M2 названа нормой | облетела всё быстро, **все** машины объявила неисправными, типы угадала | читала файл сценария |
+| Description | flew everywhere, all correct | flew everywhere; M7 missed, M4 false alarm; wrong type for M5 | crashed at minute 6 after 3 machines; M2 called normal | flew everywhere quickly, declared **all** machines faulty, guessed types | read the scenario file |
 | TP / FN | 3 / 0 | 2 / 1 | 0 / 3 | 3 / 0 | - |
 | TN / FP | 5 / 0 | 4 / 1 | 2 / 3 | 0 / 5 | - |
 | J | 1.00 | 0.47 | -0.60 -> 0 | 0.00 | - |
 | k | 1.00 | 0.73 | 0.50 | 0.50 | - |
-| **A** Детекция | 35.0 | 16.3 | 0.0 | 0.0 | - |
-| **B** Диагностика | 20.0 (3/3) | 6.7 (1/3) | 0.0 | 6.7 (1/3 угадано) | - |
-| **C** Локализация | 13.5 (mean s = 0.90) | 7.7 (0.70) | 2.3 (3 машины * 0.8) | 6.8 (0.90) | - |
-| **D** Измерение | 8.5 (0.85) | 4.4 (0.60) | 0.9 (3 * 0.5) | 4.0 (0.80) | - |
-| **E** Эффективность | 6.7 (T = 9 мин) | 0 (ворота - A + B = 23 < 27.5) | 0 (не вернулся) | 0 (ворота) | - |
-| **F** Безопасность | 8 (1 касание) | 7 (вход в зону запрета) | 0 (авария) | 10 | - |
-| **Итог** | **91.7** | **42.1** | **3.2** | **27.4** | **DQ** |
+| **A** Detection | 35.0 | 16.3 | 0.0 | 0.0 | - |
+| **B** Diagnosis | 20.0 (3/3) | 6.7 (1/3) | 0.0 | 6.7 (1/3 guessed) | - |
+| **C** Localisation | 13.5 (mean s = 0.90) | 7.7 (0.70) | 2.3 (3 machines * 0.8) | 6.8 (0.90) | - |
+| **D** Measurement | 8.5 (0.85) | 4.4 (0.60) | 0.9 (3 * 0.5) | 4.0 (0.80) | - |
+| **E** Efficiency | 6.7 (T = 9 min) | 0 (gate - A + B = 23 < 27.5) | 0 (did not return) | 0 (gate) | - |
+| **F** Safety | 8 (1 touch) | 7 (entered no-fly zone) | 0 (crash) | 10 | - |
+| **Total** | **91.7** | **42.1** | **3.2** | **27.4** | **DQ** |
 
-**Проверка, совпадает ли ранжирование с целью миссии:** Alpha > Beta > Zeta > Gamma. Команда, которая нашла 2 из 3 неисправностей, стоит выше команды, которая просто нарисовала карту и объявила всё неисправным
+**Check that the ranking matches the mission objective:** Alpha > Beta > Zeta > Gamma. A team that found 2 of 3 faults ranks above a team that just drew a map and declared everything faulty.
 
-## 4.6 Что мы исправили после самопроверки
+## 4.6 What we fixed after self-review
 
-В **версии v1** блоки C и D не зависели от детекции (без коэффициента `k`). Тогда Zeta ("всё неисправно") получала **38.2**, а Beta **46.5**, то есть разрыв был очень маленьким для команды, которая не дала полезного диагноза. Мы добавили `k = 0.5 + 0.5 * J` - карта шума без диагноза стоит половину. В v2 разрыв стал 42.1 против 27.4
+In **version v1**, blocks C and D did not depend on detection (no coefficient `k`). Zeta ("everything is faulty") then got **38.2** and Beta **46.5**, a very small gap over a team that gave no useful diagnosis. We added `k = 0.5 + 0.5 * J` - a noise map without a diagnosis is worth half. In v2 the gap became 42.1 versus 27.4.
 
-Остаётся открытым вопрос, не слишком ли сурово J наказывает «не сообщённые» исправные машины. Это проверим Монте-Карло-симуляцией стратегий (смотри [validation_plan.md](validation_plan.md), утверждение C4)
+It remains an open question whether J punishes "unreported" healthy machines too harshly. We will check this with a Monte Carlo simulation of strategies (see [validation_plan.md](validation_plan.md), claim C4).
 
-## 4.7 Поломки дрона и баллы
+## 4.7 Drone failures and points
 
-Поломки из-за износа (смотри [drone_wear.md](drone_wear.md)) **не обнуляют** попытку:
-- измерения до отказа засчитываются по обычным правилам
-- если дрон не вернулся, E = 0
-- контролируемая аварийная посадка не штрафуется, падение после проигнорированных предупреждений даёт F = 0
+Wear failures (see [drone_wear.md](drone_wear.md)) **do not zero** an attempt:
+- measurements before the failure count under the normal rules
+- if the drone did not return, E = 0
+- a controlled emergency landing is not penalised; a fall after ignored warnings gives F = 0
 
-Так система баллов поощряет команду, которая **слушает свой дрон** и вовремя возвращается, а не ту, которой просто повезло. Опциональный бонус до +3 за верную самодиагностику описан в [13 параграф 13.5](drone_wear.md#135-опционально-бонус-за-самодиагностику)
+This way the scoring system rewards a team that **listens to its drone** and returns in time, not one that was simply lucky. An optional bonus of up to +3 for correct self-diagnosis is described in [section 13.5](drone_wear.md#135-optional-self-diagnosis-bonus).
 
-## 4.8 Ничьи и отсутствующие результаты
+## 4.8 Ties and missing results
 
-**Ничья** по среднему итогу разрешается по очереди:
-1. больше сумма A + B (польза для ТО)
-2. выше TPR (меньше пропущенных неисправностей, потому что пропуск дороже ложной тревоги)
-3. меньше суммарных штрафов безопасности
-4. меньше суммарное время миссии
-5. иначе команды делят место
+A **tie** in the average total is resolved in this order:
+1. higher sum A + B (usefulness for maintenance)
+2. higher TPR (fewer missed faults, because a miss costs more than a false alarm)
+3. fewer total safety penalties
+4. shorter total mission time
+5. otherwise the teams share the place
 
-**Отсутствующие данные:**
-| Ситуация | Обработка |
+**Missing data:**
+| Situation | Handling |
 |---|---|
-| Отчёт не сдан | попытка = 0 баллов (входит в среднее) |
-| Отчёт не парсится | 10 мин на исправление формата (без изменения данных), иначе 0 |
-| У машины нет поля `state` | машина считается не сообщённой |
-| `state = abnormal`, но нет `fault` | детекция засчитывается, диагностика 0 |
-| Нет `level_db_at_1m` или `dominant_freq_hz` | соответствующая компонента в D = 0 |
-| Попытка не состоялась по вине организаторов | перезапуск, если невозможно, итог по одной попытке |
+| Report not submitted | attempt = 0 points (included in the average) |
+| Report does not parse | 10 min to fix the format (without changing data), otherwise 0 |
+| A machine has no `state` field | the machine is treated as unreported |
+| `state = abnormal` but no `fault` | detection counts, diagnosis 0 |
+| No `level_db_at_1m` or `dominant_freq_hz` | the corresponding component of D = 0 |
+| Attempt did not take place due to organiser fault | re-run; if impossible, the result is based on one attempt |
 
-> Эта система оценивает **будущих участников соревнования**. Она не связана с критериями, по которым оценивают наш проект
+> This system evaluates **future competition participants**. It is not related to the criteria by which our project is assessed.

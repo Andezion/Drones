@@ -1,58 +1,58 @@
-# 6. Акустическая модель
+# 6. Acoustic model
 
-Описывает, **как симулятор генерирует звук**, который слышит микрофон дрона. Этот же документ (без скрытых параметров сценариев) выдаётся командам как "каталог машин и неисправностей"
+Describes **how the simulator generates the sound** heard by the drone's microphone. This same document (without hidden scenario parameters) is given to teams as the "catalogue of machines and faults".
 
-## 6.1 Сигнал на микрофоне
+## 6.1 Signal at the microphone
 
 ```
-x(t) = Σ_i  g_i · s_i(t − r_i/c)          // машины
-     + b(t)                                // фон цеха (диффузный)
-     + d(t; rpm_1..4)                       // собственный шум дрона
-     + n(t)                                // шум микрофона
+x(t) = Σ_i  g_i · s_i(t − r_i/c)          // machines
+     + b(t)                                // hall background (diffuse)
+     + d(t; rpm_1..4)                       // drone self-noise
+     + n(t)                                // microphone noise
 ```
 
-| Член | Модель |
+| Term | Model |
 |---|---|
-| `s_i(t)` | сигнатура машины i (6.2), нормирована на уровень на 1 м |
-| `g_i` | затухание: `20 * log10(r_i)` (сферическое) + поглощение в воздухе (ISO 9613-1, упрощённо) + тень от препятствий (-5...-15 dB, если прямая линия перекрыта) |
-| `r_i`, `c` | расстояние, c = 343 м/с |
-| `b(t)` | розовый шум + низкочастотный гул, 70-80 dB(A), одинаковый во всём зале |
-| `d(t)` | гармоники BPF каждого мотора (по текущим оборотам) + широкополосный шум, растущий с тягой |
-| `n(t)` | белый шум микрофона (self-noise MEMS ~30 dB(A)) |
+| `s_i(t)` | signature of machine i (6.2), normalised to the level at 1 m |
+| `g_i` | attenuation: `20 * log10(r_i)` (spherical) + air absorption (ISO 9613-1, simplified) + obstacle shadow (-5...-15 dB if the direct line is blocked) |
+| `r_i`, `c` | distance, c = 343 m/s |
+| `b(t)` | pink noise + low-frequency hum, 70-80 dB(A), the same everywhere in the hall |
+| `d(t)` | BPF harmonics of each motor (from current RPM) + broadband noise growing with thrust |
+| `n(t)` | white microphone noise (MEMS self-noise ~30 dB(A)) |
 
-**Опционально (v2):** первые отражения от стен и пола по методу мнимых источников (image source). Для валидации используем независимую реализацию в pyroomacoustics (смотри [validation_plan.md](validation_plan.md))
+**Optional (v2):** first reflections from walls and floor using the image source method. For validation we use an independent implementation in pyroomacoustics (see [validation_plan.md](validation_plan.md)).
 
-## 6.2 Каталог машин (нормальные профили)
+## 6.2 Machine catalogue (normal profiles)
 
-Все частоты при сети 50 Hz. `[ASSUMPTION]` - типовые значения, их нужно сверить с литературой
+All frequencies for 50 Hz mains. `[ASSUMPTION]` - typical values, to be checked against literature.
 
-| Тип | Обороты | Ключевые тональные компоненты | Уровень на 1 м |
+| Type | Speed | Key tonal components | Level at 1 m |
 |---|---|---|---|
-| Электродвигатель (4-полюсный) | ~1480 об/мин -> 1* ~ 24.7 Hz | 1*, 2*; магнитный гул 100 Hz (2* частоты сети), шум вентилятора охлаждения | 80-85 dB(A) |
-| Центробежный насос (5 лопаток) | ~2950 об/мин -> 1* ~ 49 Hz | 1*, частота лопаток 5* ~ 246 Hz | 82–88 dB(A) |
-| Осевой вентилятор (6 лопастей) | ~1480 об/мин | BPF = 6 * 24.7 ≈ 148 Hz и гармоники, широкополосный аэродинамический | 85–90 dB(A) |
-| Поршневой компрессор | ~740 об/мин -> 12.3 Hz | импульсы такта, богатые гармоники | 88-95 dB(A) |
-| Ленточный конвейер | ролики ~3 Hz | низкочастотные удары, широкополосный | 75-80 dB(A) |
+| Electric motor (4-pole) | ~1480 rpm -> 1× ~ 24.7 Hz | 1×, 2×; magnetic hum 100 Hz (2× mains frequency), cooling fan noise | 80-85 dB(A) |
+| Centrifugal pump (5 vanes) | ~2950 rpm -> 1× ~ 49 Hz | 1×, vane pass frequency 5× ~ 246 Hz | 82–88 dB(A) |
+| Axial fan (6 blades) | ~1480 rpm | BPF = 6 * 24.7 ≈ 148 Hz and harmonics, broadband aerodynamic | 85–90 dB(A) |
+| Reciprocating compressor | ~740 rpm -> 12.3 Hz | stroke impulses, rich harmonics | 88-95 dB(A) |
+| Belt conveyor | rollers ~3 Hz | low-frequency knocks, broadband | 75-80 dB(A) |
 
-## 6.3 Каталог неисправностей
+## 6.3 Fault catalogue
 
-| Код | Неисправность | Где | Акустическая сигнатура в модели | Реальная основа |
+| Code | Fault | Where | Acoustic signature in the model | Real-world basis |
 |---|---|---|---|---|
-| `bearing_defect` | дефект наружного кольца подшипника | двигатель, насос, вентилятор | ударные импульсы с частотой **BPFO**, модулирующие резонанс 2–5 kHz | BPFO = (n/2)* f_r * (1 - (d/D) * cos угла), для подшипника 6205 BPFO ~ 3.585 * f_r -> при 24.7 Hz ~ 88.5 Hz |
-| `imbalance` | дисбаланс ротора | вентилятор, двигатель | компонента 1* +8...+15 dB | в вибродиагностике 1* доминирует; в акустике проявляется слабее `[ASSUMPTION]` |
-| `cavitation` | кавитация | насос | широкополосный "треск" 1–10 kHz, +6...+12 dB, случайные импульсы | известный акустический признак кавитации |
-| `air_leak` | утечка сжатого воздуха | компрессор, трубопровод | стационарный шипящий шум > 8 kHz (+6...+15 dB) | реальные детекторы работают в ультразвуке (~40 kHz), в модели берём слышимый "хвост" |
-| `blade_damage` | повреждение лопасти | вентилятор | BPF + боковые полосы +- 1*, рост 1* | асимметрия ротора |
+| `bearing_defect` | bearing outer race defect | motor, pump, fan | impact pulses at **BPFO** modulating a 2–5 kHz resonance | BPFO = (n/2) * f_r * (1 - (d/D) * cos of contact angle); for a 6205 bearing BPFO ~ 3.585 * f_r -> ~ 88.5 Hz at 24.7 Hz |
+| `imbalance` | rotor imbalance | fan, motor | 1× component +8...+15 dB | 1× dominates in vibration diagnostics; it shows more weakly in acoustics `[ASSUMPTION]` |
+| `cavitation` | cavitation | pump | broadband "crackle" 1–10 kHz, +6...+12 dB, random pulses | known acoustic sign of cavitation |
+| `air_leak` | compressed air leak | compressor, pipeline | stationary hiss > 8 kHz (+6...+15 dB) | real detectors work in ultrasound (~40 kHz); the model takes the audible "tail" |
+| `blade_damage` | blade damage | fan | BPF + ± 1× sidebands, increased 1× | rotor asymmetry |
 
-**Сила неисправности** задаётся параметром severity имеет {слабая, средняя, сильная}, который определяет превышение над нормой. В зачётных сценариях используются **средняя и сильная**, слабая есть только в тренировочных (для тех, кто хочет усложнить)
+**Fault strength** is set by the severity parameter {weak, medium, strong}, which determines the excess over normal. Scored scenarios use **medium and strong**; weak exists only in training scenarios (for those who want a harder task).
 
-## 6.4 Генерация сценария
+## 6.4 Scenario generation
 
-Сценарий = `seed` + YAML-файл:
+Scenario = `seed` + YAML file:
 
 ```yaml
 hall: {size: [30, 20, 6], background_dba: 75}
-no_fly: [{rect: [0, 9, 30, 11]}]          # проход персонала
+no_fly: [{rect: [0, 9, 30, 11]}]          # personnel walkway
 perch_pads: [[5, 3], [15, 3], [25, 3], [5, 17], [15, 17], [25, 17]]
 machines:
   - {id: M1, type: motor, pos: [4, 6],  level_1m: 83, state: normal}
@@ -61,15 +61,15 @@ machines:
   # ...
 ```
 
-Правила генерации (одинаковы для всех сценариев):
-- машины >= 4 м друг от друга, >= 1.5 м от стен
-- 6–10 машин, 1-4 неисправных, хотя бы 3 разных типа
-- к каждой машине есть доступная точка в пределах 3 м вне зон запрета
-- от каждого perch pad до какой-то машины <= 3 м (не обязательно до каждой)
+Generation rules (identical for all scenarios):
+- machines >= 4 m apart, >= 1.5 m from walls
+- 6–10 machines, 1-4 faulty, at least 3 different types
+- every machine has an accessible point within 3 m outside no-fly zones
+- every perch pad is <= 3 m from some machine (not necessarily every machine has one)
 
-## 6.5 Ограничения модели
+## 6.5 Model limitations
 
-- Точечные, всенаправленные источники. Реальные машины протяжённые и направленные
-- Нет реверберации (в v1), поэтому уровни на расстоянии >= 5 м **занижены** по сравнению с реальным цехом. Локализация в симуляции получается проще, чем в реальности
-- Сигнатуры неисправностей **синтетические** и упрощённые. Именно поэтому утверждение C1 проверяется на **реальных** записях (MIMII), а не на нашем генераторе
-- Шум дрона параметрический. Сверку с реальными записями (например, DREGON) нужно провести отдельно
+- Point, omnidirectional sources. Real machines are extended and directional
+- No reverberation (in v1), so levels at distance >= 5 m are **underestimated** compared with a real hall. Localisation in simulation is therefore easier than in reality
+- Fault signatures are **synthetic** and simplified. That is why claim C1 is checked on **real** recordings (MIMII), not on our generator
+- Drone noise is parametric. Comparison with real recordings (e.g. DREGON) has to be done separately
