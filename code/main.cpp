@@ -1,51 +1,77 @@
 #include "raylib.h"
-#include "external/rcamera.h"
+#include "raymath.h"
 
-#define MAX_COLUMNS 20
+#include "drone/drone.h"
+#include "map/hall.h"
 
-void draw_machinery() {
+#include <cmath>
 
+enum class ViewMode { FirstPerson, ThirdPerson };
+
+struct ViewState {
+    ViewMode mode = ViewMode::FirstPerson;
+    float yaw = 0.0f;           
+    float pitch = 0.0f;         
+    float follow_distance = 4.0f;
+    float follow_height = 0.6f; 
+};
+
+static Vector3 look_direction(float yaw, float pitch) {
+    return { 
+        cosf(pitch) * sinf(yaw), 
+        sinf(pitch), 
+        cosf(pitch) * cosf(yaw) };
 }
 
-void draw_walls() {
-    DrawCube((Vector3){ -16.0f, 2.5f, 0.0f }, 1.0f, 5.0f, 32.0f, BLUE); // Draw a blue wall
-    DrawCube((Vector3){ 16.0f, 2.5f, 0.0f }, 1.0f, 5.0f, 32.0f, LIME); // Draw a green wall
-    DrawCube((Vector3){ 0.0f, 2.5f, 16.0f }, 32.0f, 5.0f, 1.0f, GOLD); // Draw a yellow wall
+static float clip_camera_distance(const Hall &hall, Vector3 from, Vector3 dir, float distance) {
+    const float margin = 0.2f;
+    Ray ray = { from, dir };
+    for (const Solid &s : hall.solids()) {
+        RayCollision hit = GetRayCollisionBox(ray, s.box);
+        if (hit.hit && hit.distance < distance + margin) {
+            distance = fmaxf(hit.distance - margin, 0.1f);
+        }
+    }
+    return distance;
 }
 
-void draw_ground_and_ceil() {
-    DrawPlane((Vector3){ 0.0f, 0.0f, 0.0f }, (Vector2){ 32.0f, 32.0f }, LIGHTGRAY); // Draw ground  
-    DrawPlane((Vector3){ 0.0f, 0.0f, 50.0f }, (Vector2){ 32.0f, 32.0f }, LIGHTGRAY); // Draw ceil
+static void update_camera(Camera &camera, const ViewState &view, const Drone &drone, const Hall &hall) {
+    const Vector3 dir = look_direction(view.yaw, view.pitch);
+
+    if (view.mode == ViewMode::FirstPerson) {
+        camera.position = drone.position();
+        camera.target = Vector3Add(camera.position, dir);
+    } else {
+        Vector3 target = Vector3Add(drone.position(), { 
+            0.0f, view.follow_height, 0.0f 
+        });
+
+        target.y = fminf(target.y, hall.height() - 0.3f); 
+
+        const Vector3 back = Vector3Negate(dir);
+        const float dist = clip_camera_distance(hall, target, back, view.follow_distance);
+
+        camera.position = Vector3Add(target, Vector3Scale(back, dist));
+        camera.target = target;
+    }
+    camera.up = { 0.0f, 1.0f, 0.0f };
 }
 
-void draw_info_boxes(Camera &camera, int cameraMode) {
-    DrawRectangle(5, 5, 330, 100, Fade(SKYBLUE, 0.5f));
-    DrawRectangleLines(5, 5, 330, 100, BLUE);
+static void draw_info(const ViewState &view, const Drone &drone) {
+    DrawRectangle(5, 5, 300, 95, Fade(SKYBLUE, 0.5f));
+    DrawRectangleLines(5, 5, 300, 95, BLUE);
 
-    DrawText("Camera controls:", 15, 15, 10, BLACK);
-    DrawText("- Move keys: W, A, S, D, Space, Left-Ctrl", 15, 30, 10, BLACK);
-    DrawText("- Look around: arrow keys or mouse", 15, 45, 10, BLACK);
-    DrawText("- Camera mode keys: 1, 2, 3, 4", 15, 60, 10, BLACK);
-    DrawText("- Zoom keys: num-plus, num-minus or mouse scroll", 15, 75, 10, BLACK);
-    DrawText("- Camera projection key: P", 15, 90, 10, BLACK);
+    DrawText("Controls:", 15, 15, 10, BLACK);
+    DrawText("- Move: W, A, S, D", 15, 30, 10, BLACK);
+    DrawText("- Up / Down: Space / Left-Ctrl", 15, 45, 10, BLACK);
+    DrawText("- Look: mouse", 15, 60, 10, BLACK);
+    DrawText("- Switch view: G", 15, 75, 10, BLACK);
 
-    DrawRectangle(600, 5, 195, 100, Fade(SKYBLUE, 0.5f));
-    DrawRectangleLines(600, 5, 195, 100, BLUE);
-
-    DrawText("Camera status:", 610, 15, 10, BLACK);
-    DrawText(TextFormat("- Mode: %s", (cameraMode == CAMERA_FREE) ? "FREE" :
-                                        (cameraMode == CAMERA_FIRST_PERSON) ? "FIRST_PERSON" :
-                                        (cameraMode == CAMERA_THIRD_PERSON) ? "THIRD_PERSON" :
-                                        (cameraMode == CAMERA_ORBITAL) ? "ORBITAL" : "CUSTOM"), 610, 30, 10, BLACK);
-    DrawText(TextFormat("- Projection: %s", (camera.projection == CAMERA_PERSPECTIVE) ? "PERSPECTIVE" :
-                                            (camera.projection == CAMERA_ORTHOGRAPHIC) ? "ORTHOGRAPHIC" : "CUSTOM"), 610, 45, 10, BLACK);
-    DrawText(TextFormat("- Position: (%06.3f, %06.3f, %06.3f)", camera.position.x, camera.position.y, camera.position.z), 610, 60, 10, BLACK);
-    DrawText(TextFormat("- Target: (%06.3f, %06.3f, %06.3f)", camera.target.x, camera.target.y, camera.target.z), 610, 75, 10, BLACK);
-    DrawText(TextFormat("- Up: (%06.3f, %06.3f, %06.3f)", camera.up.x, camera.up.y, camera.up.z), 610, 90, 10, BLACK);
-
+    const Vector3 p = drone.position();
+    DrawText(TextFormat("View: %s", view.mode == ViewMode::FirstPerson ? "FIRST PERSON" : "THIRD PERSON"),
+             320, 15, 10, BLACK);
+    DrawText(TextFormat("Pos: (%.2f, %.2f, %.2f)", p.x, p.y, p.z), 320, 30, 10, BLACK);
 }
-
-
 
 int main(void)
 {
@@ -54,148 +80,67 @@ int main(void)
 
     InitWindow(screenWidth, screenHeight, "Drones");
 
-    // Define the camera to look into our 3d world (position, target, up vector)
-    Camera camera = { 0 };
-    camera.position = (Vector3){ 0.0f, 2.0f, 4.0f }; // Camera position
-    camera.target = (Vector3){ 0.0f, 2.0f, 0.0f }; // Camera looking at point
-    camera.up = (Vector3){ 0.0f, 1.0f, 0.0f }; // Camera up vector (rotation towards target)
-    camera.fovy = 60.0f; // Camera field-of-view Y
-    camera.projection = CAMERA_PERSPECTIVE; // Camera projection type
+    Hall hall(60.0f, 40.0f, 12.0f);
+    Drone drone({ 0.0f, 2.0f, 0.0f });
 
-    int cameraMode = CAMERA_FIRST_PERSON;
+    Camera camera = {};
+    camera.fovy = 60.0f;
+    camera.projection = CAMERA_PERSPECTIVE;
 
-    // Generates some random columns
-    float heights[MAX_COLUMNS] = { 0 };
-    Vector3 positions[MAX_COLUMNS] = { 0 };
-    Color colors[MAX_COLUMNS] = { 0 };
+    ViewState view;
+    const float mouse_sensitivity = 0.003f;
 
-    for (int i = 0; i < MAX_COLUMNS; i++)
+    DisableCursor();
+    SetTargetFPS(60);
+
+    while (!WindowShouldClose())
     {
-        heights[i] = static_cast<float>(GetRandomValue(1, 12));
-        positions[i] = (Vector3){ static_cast<float>(GetRandomValue(-15, 15)), heights[i]/2.0f, static_cast<float>(GetRandomValue(-15, 15)) };
-        colors[i] = (Color){ static_cast<unsigned char>(GetRandomValue(20, 255)), static_cast<unsigned char>(GetRandomValue(10, 55)), 30, 255 };
-    }
+        const float dt = GetFrameTime();
 
-    DisableCursor(); // Limit cursor to relative movement inside the window
-
-    SetTargetFPS(60); // Set our game to run at 60 frames-per-second
-
-    // Main game loop
-    while (!WindowShouldClose()) // Detect window close button or ESC key
-    {
-        // Update
-        // Switch camera mode
-        if (IsKeyPressed(KEY_ONE))
-        {
-            cameraMode = CAMERA_FREE;
-            camera.up = (Vector3){ 0.0f, 1.0f, 0.0f }; // Reset roll
+        if (IsKeyPressed(KEY_G)) {
+            view.mode = (view.mode == ViewMode::FirstPerson) ? ViewMode::ThirdPerson : ViewMode::FirstPerson;
         }
 
-        if (IsKeyPressed(KEY_TWO))
-        {
-            cameraMode = CAMERA_FIRST_PERSON;
-            camera.up = (Vector3){ 0.0f, 1.0f, 0.0f }; // Reset roll
+        const Vector2 md = GetMouseDelta();
+        view.yaw -= md.x * mouse_sensitivity;
+        view.pitch -= md.y * mouse_sensitivity;
+
+        if (view.mode == ViewMode::FirstPerson) {
+            view.pitch = Clamp(view.pitch, -85.0f * DEG2RAD, 85.0f * DEG2RAD);
+        } else {
+            view.pitch = Clamp(view.pitch, -60.0f * DEG2RAD, 30.0f * DEG2RAD);
         }
 
-        if (IsKeyPressed(KEY_THREE))
-        {
-            cameraMode = CAMERA_THIRD_PERSON;
-            camera.up = (Vector3){ 0.0f, 1.0f, 0.0f }; // Reset roll
-        }
+        DroneInput input;
+        input.forward = static_cast<float>(IsKeyDown(KEY_W)) - static_cast<float>(IsKeyDown(KEY_S));
+        input.right = static_cast<float>(IsKeyDown(KEY_D)) - static_cast<float>(IsKeyDown(KEY_A));
+        input.up = static_cast<float>(IsKeyDown(KEY_SPACE)) - static_cast<float>(IsKeyDown(KEY_LEFT_CONTROL));
 
-        if (IsKeyPressed(KEY_FOUR))
-        {
-            cameraMode = CAMERA_ORBITAL;
-            camera.up = (Vector3){ 0.0f, 1.0f, 0.0f }; // Reset roll
-        }
+        drone.update(input, view.yaw, dt, hall);
+        update_camera(camera, view, drone, hall);
 
-        // Switch camera projection
-        if (IsKeyPressed(KEY_P))
-        {
-            if (camera.projection == CAMERA_PERSPECTIVE)
-            {
-                // Create isometric view
-                cameraMode = CAMERA_THIRD_PERSON;
-                // The target distance is related to the render distance in the orthographic projection
-                camera.position = (Vector3){ 0.0f, 2.0f, -100.0f };
-                camera.target = (Vector3){ 0.0f, 2.0f, 0.0f };
-                camera.up = (Vector3){ 0.0f, 1.0f, 0.0f };
-                camera.projection = CAMERA_ORTHOGRAPHIC;
-                camera.fovy = 20.0f; // near plane width in CAMERA_ORTHOGRAPHIC
-                CameraYaw(&camera, -135 * DEG2RAD, true);
-                CameraPitch(&camera, -45 * DEG2RAD, true, true, false);
-            }
-            else if (camera.projection == CAMERA_ORTHOGRAPHIC)
-            {
-                // Reset to default view
-                cameraMode = CAMERA_THIRD_PERSON;
-                camera.position = (Vector3){ 0.0f, 2.0f, 10.0f };
-                camera.target = (Vector3){ 0.0f, 2.0f, 0.0f };
-                camera.up = (Vector3){ 0.0f, 1.0f, 0.0f };
-                camera.projection = CAMERA_PERSPECTIVE;
-                camera.fovy = 60.0f;
-            }
-        }
-
-        // Camera PRO usage example (EXPERIMENTAL)
-        // This new camera function allows custom movement/rotation values to be directly provided
-        // as input parameters, with this approach, rcamera module is internally independent of raylib inputs
-        UpdateCameraPro(&camera,
-        (Vector3){
-            (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP)) * 0.1f
-                - (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN)) * 0.1f,
-
-            (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) * 0.1f
-                - (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT)) * 0.1f,
-
-            (IsKeyDown(KEY_I) || IsMouseButtonDown(MOUSE_BUTTON_LEFT)) * 0.1f
-                - (IsKeyDown(KEY_K) || IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) * 0.1f
-        },
-        (Vector3){
-            GetMouseDelta().x * 0.05f,
-            GetMouseDelta().y * 0.05f,
-            0.0f
-        },
-        GetMouseWheelMove() * 0.5f);
-
-
-        // Draw
         BeginDrawing();
-
-            ClearBackground(RAYWHITE);
+            ClearBackground(BLACK);
 
             BeginMode3D(camera);
-
-                draw_ground_and_ceil();
-                // DrawPlane((Vector3){ 0.0f, 0.0f, 0.0f }, (Vector2){ 32.0f, 32.0f }, LIGHTGRAY); // Draw ground
-
-                DrawCube((Vector3){ -16.0f, 2.5f, 0.0f }, 1.0f, 5.0f, 32.0f, BLUE); // Draw a blue wall
-                DrawCube((Vector3){ 16.0f, 2.5f, 0.0f }, 1.0f, 5.0f, 32.0f, LIME); // Draw a green wall
-                DrawCube((Vector3){ 0.0f, 2.5f, 16.0f }, 32.0f, 5.0f, 1.0f, GOLD); // Draw a yellow wall
-
-                // Draw some cubes around
-                for (int i = 0; i < MAX_COLUMNS; i++)
-                {
-                    DrawCube(positions[i], 2.0f, heights[i], 2.0f, colors[i]);
-                    DrawCubeWires(positions[i], 2.0f, heights[i], 2.0f, MAROON);
+                hall.draw();
+                if (view.mode == ViewMode::ThirdPerson) {
+                    drone.draw();
                 }
-
-                // Draw player cube
-                if (cameraMode == CAMERA_THIRD_PERSON)
-                {
-                    DrawCube(camera.target, 0.5f, 0.5f, 0.5f, PURPLE);
-                    DrawCubeWires(camera.target, 0.5f, 0.5f, 0.5f, DARKPURPLE);
-                }
-
             EndMode3D();
 
-            draw_info_boxes(camera, cameraMode);
-            
+            if (view.mode == ViewMode::FirstPerson) {
+                const int cx = screenWidth / 2, cy = screenHeight / 2;
+                
+                DrawLine(cx - 8, cy, cx + 8, cy, WHITE);
+                DrawLine(cx, cy - 8, cx, cy + 8, WHITE);
+            }
+
+            draw_info(view, drone);
         EndDrawing();
     }
 
-    CloseWindow(); 
+    CloseWindow();
 
     return 0;
 }
-
