@@ -3,10 +3,23 @@
 #include "raymath.h"
 
 #define RAYGUI_IMPLEMENTATION
-#include "raygui.h"                 // Required for GUI controls
 
 // Wave points for sine/cosine visualization
 #define WAVE_POINTS 36
+
+// DrawLineDashed() appeared only in raylib 6.0 - local version for raylib 5.5
+static void DrawLineDashed(Vector2 start, Vector2 end, int dashSize, int spaceSize, Color color)
+{
+    float length = Vector2Distance(start, end);
+    if (length <= 0.0f || dashSize <= 0) return;
+
+    Vector2 dir = Vector2Normalize(Vector2Subtract(end, start));
+    for (float pos = 0.0f; pos < length; pos += (float)(dashSize + spaceSize))
+    {
+        float dashEnd = fminf(pos + (float)dashSize, length);
+        DrawLineV(Vector2Add(start, Vector2Scale(dir, pos)), Vector2Add(start, Vector2Scale(dir, dashEnd)), color);
+    }
+}
 
 int main(void)
 {
