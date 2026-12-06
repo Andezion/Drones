@@ -1,5 +1,5 @@
 CXX      = g++
-CXXFLAGS = -std=c++17 -Wall -Wextra -O2 -MMD -MP -isystem external $(shell pkg-config --cflags raylib)
+CXXFLAGS = -std=c++17 -Wall -Wextra -O2 -MMD -MP -I. -isystem external $(shell pkg-config --cflags raylib)
 LDLIBS   = $(shell pkg-config --libs raylib)
 
 BUILD = build/make
