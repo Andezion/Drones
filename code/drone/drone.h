@@ -5,37 +5,50 @@
 class Hall;
 
 struct DroneInput {
-    float forward = 0.0f;  
-    float right = 0.0f;  
-    float up = 0.0f;  
+    Vector2 stick = { 0.0f, 0.0f }; 
+    float throttle = 0.0f;          
 };
 
 class Drone {
 public:
     explicit Drone(Vector3 position);
 
-    void update(const DroneInput &input, float yaw, float dt, const Hall &hall);
+    void update(const DroneInput &input, float dt, const Hall &hall);
 
     void draw() const;
 
-    BoundingBox bounds() const { 
-        return bounds_at(position_); 
+    BoundingBox bounds() const {
+        return bounds_at(position_);
     }
 
-    Vector3 position() const { 
-        return position_; 
-    }
-    float yaw() const { 
-        return yaw_; 
+    Vector3 position() const {
+        return position_;
     }
 
-    float speed = 8.0f;       
-    float vertical_speed = 5.0f; 
-    float half_size = 0.4f;      
+    Quaternion rotation() const {
+        return rotation_;
+    }
+
+    float current_speed() const {
+        return speed_;
+    }
+
+    Vector3 forward() const;
+    Vector3 up() const;
+    Vector3 right() const;
+
+    float max_speed = 10.0f;
+    float acceleration = 8.0f;
+    float pitch_rate = 1.5f;
+    float roll_rate = 2.5f;
+    float yaw_rate = 1.0f;
+    float half_size = 0.4f;
 
 private:
     BoundingBox bounds_at(Vector3 p) const;
+    void move(Vector3 delta, const Hall &hall);
 
     Vector3 position_;
-    float yaw_ = 0.0f;
+    Quaternion rotation_;
+    float speed_ = 0.0f;
 };
