@@ -10,18 +10,34 @@ enum class ViewMode { FirstPerson, ThirdPerson };
 
 struct ViewState {
     ViewMode mode = ViewMode::FirstPerson;
-    float yaw = 0.0f;           
-    float pitch = 0.0f;         
     float follow_distance = 4.0f;
-    float follow_height = 0.6f; 
+    float follow_height = 1.0f;
+    float look_ahead = 3.0f;
+    bool snap = true; 
 };
 
-static Vector3 look_direction(float yaw, float pitch) {
-    return { 
-        cosf(pitch) * sinf(yaw), 
-        sinf(pitch), 
-        cosf(pitch) * cosf(yaw) };
-}
+struct VirtualStick {
+    Vector2 value = { 0.0f, 0.0f };
+    float sensitivity = 0.003f;
+    float dead_zone = 0.05f;
+
+    void update(float dt) {
+        const Vector2 md = GetMouseDelta();
+        value.x = Clamp(value.x + md.x * sensitivity, -1.0f, 1.0f);
+        value.y = Clamp(value.y + md.y * sensitivity, -1.0f, 1.0f);
+
+        if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+            value = Vector2Lerp(value, { 0.0f, 0.0f }, fminf(10.0f * dt, 1.0f));
+        }
+    }
+
+    Vector2 output() const {
+        if (Vector2Length(value) < dead_zone) {
+            return { 0.0f, 0.0f };
+        }
+        return value;
+    }
+};
 
 static float clip_camera_distance(const Hall &hall, Vector3 from, Vector3 dir, float distance) {
     const float margin = 0.2f;
@@ -35,26 +51,56 @@ static float clip_camera_distance(const Hall &hall, Vector3 from, Vector3 dir, f
     return distance;
 }
 
-static void update_camera(Camera &camera, const ViewState &view, const Drone &drone, const Hall &hall) {
-    const Vector3 dir = look_direction(view.yaw, view.pitch);
+static void update_camera(Camera &camera, ViewState &view, const Drone &drone, const Hall &hall, float dt) {
+    const Vector3 pos = drone.position();
+    const Vector3 forward = drone.forward();
+    const Vector3 up = drone.up();
 
     if (view.mode == ViewMode::FirstPerson) {
-        camera.position = drone.position();
-        camera.target = Vector3Add(camera.position, dir);
-    } else {
-        Vector3 target = Vector3Add(drone.position(), { 
-            0.0f, view.follow_height, 0.0f 
-        });
-
-        target.y = fminf(target.y, hall.height() - 0.3f); 
-
-        const Vector3 back = Vector3Negate(dir);
-        const float dist = clip_camera_distance(hall, target, back, view.follow_distance);
-
-        camera.position = Vector3Add(target, Vector3Scale(back, dist));
-        camera.target = target;
+        camera.position = pos;
+        camera.target = Vector3Add(pos, forward);
+        camera.up = up;
+        return;
     }
-    camera.up = { 0.0f, 1.0f, 0.0f };
+
+    const Vector3 offset = Vector3Add(Vector3Scale(forward, -view.follow_distance), Vector3Scale(up, view.follow_height));
+    const float offset_len = Vector3Length(offset);
+    const Vector3 offset_dir = Vector3Scale(offset, 1.0f / offset_len);
+
+    const float dist = clip_camera_distance(hall, pos, offset_dir, offset_len);
+    const Vector3 desired = Vector3Add(pos, Vector3Scale(offset_dir, dist));
+
+    if (view.snap) {
+        camera.position = desired;
+        camera.up = up;
+        view.snap = false;
+    } else {
+        camera.position = Vector3Lerp(camera.position, desired, fminf(10.0f * dt, 1.0f));
+        camera.up = Vector3Normalize(Vector3Lerp(camera.up, up, fminf(8.0f * dt, 1.0f)));
+    }
+
+    camera.target = Vector3Add(pos, Vector3Scale(forward, view.look_ahead));
+}
+
+static void draw_stick(const VirtualStick &stick, int cx, int cy) {
+    const float r = 100.0f;
+    DrawCircleLines(cx, cy, r, Fade(WHITE, 0.4f));
+    DrawCircle(cx, cy, 3, RED);
+
+    const int sx = cx + static_cast<int>(stick.value.x * r);
+    const int sy = cy + static_cast<int>(stick.value.y * r);
+    DrawLine(cx, cy, sx, sy, GREEN);
+    DrawCircle(sx, sy, 6, GREEN);
+}
+
+static void draw_throttle(const Drone &drone, int x, int y) {
+    const int w = 20;
+    const int h = 200;
+    const float k = drone.current_speed() / drone.max_speed;
+
+    DrawRectangleLines(x, y, w, h, WHITE);
+    DrawRectangle(x + 2, y + h - 2 - static_cast<int>((h - 4) * k), w - 4, static_cast<int>((h - 4) * k), ORANGE);
+    DrawText(TextFormat("%.1f", drone.current_speed()), x - 4, y + h + 6, 10, WHITE);
 }
 
 static void draw_info(const ViewState &view, const Drone &drone) {
@@ -62,9 +108,9 @@ static void draw_info(const ViewState &view, const Drone &drone) {
     DrawRectangleLines(5, 5, 300, 95, BLUE);
 
     DrawText("Controls:", 15, 15, 10, BLACK);
-    DrawText("- Move: W, A, S, D", 15, 30, 10, BLACK);
-    DrawText("- Up / Down: Space / Left-Ctrl", 15, 45, 10, BLACK);
-    DrawText("- Look: mouse", 15, 60, 10, BLACK);
+    DrawText("- Steer: mouse (virtual stick)", 15, 30, 10, BLACK);
+    DrawText("- Center stick: hold right mouse button", 15, 45, 10, BLACK);
+    DrawText("- Speed up / slow down: W / S", 15, 60, 10, BLACK);
     DrawText("- Switch view: G", 15, 75, 10, BLACK);
 
     const Vector3 p = drone.position();
@@ -88,7 +134,7 @@ int main(void)
     camera.projection = CAMERA_PERSPECTIVE;
 
     ViewState view;
-    const float mouse_sensitivity = 0.003f;
+    VirtualStick stick;
 
     DisableCursor();
     SetTargetFPS(60);
@@ -99,25 +145,17 @@ int main(void)
 
         if (IsKeyPressed(KEY_G)) {
             view.mode = (view.mode == ViewMode::FirstPerson) ? ViewMode::ThirdPerson : ViewMode::FirstPerson;
+            view.snap = true;
         }
 
-        const Vector2 md = GetMouseDelta();
-        view.yaw -= md.x * mouse_sensitivity;
-        view.pitch -= md.y * mouse_sensitivity;
-
-        if (view.mode == ViewMode::FirstPerson) {
-            view.pitch = Clamp(view.pitch, -85.0f * DEG2RAD, 85.0f * DEG2RAD);
-        } else {
-            view.pitch = Clamp(view.pitch, -60.0f * DEG2RAD, 30.0f * DEG2RAD);
-        }
+        stick.update(dt);
 
         DroneInput input;
-        input.forward = static_cast<float>(IsKeyDown(KEY_W)) - static_cast<float>(IsKeyDown(KEY_S));
-        input.right = static_cast<float>(IsKeyDown(KEY_D)) - static_cast<float>(IsKeyDown(KEY_A));
-        input.up = static_cast<float>(IsKeyDown(KEY_SPACE)) - static_cast<float>(IsKeyDown(KEY_LEFT_CONTROL));
+        input.stick = stick.output();
+        input.throttle = static_cast<float>(IsKeyDown(KEY_W)) - static_cast<float>(IsKeyDown(KEY_S));
 
-        drone.update(input, view.yaw, dt, hall);
-        update_camera(camera, view, drone, hall);
+        drone.update(input, dt, hall);
+        update_camera(camera, view, drone, hall, dt);
 
         BeginDrawing();
             ClearBackground(BLACK);
@@ -129,13 +167,8 @@ int main(void)
                 }
             EndMode3D();
 
-            if (view.mode == ViewMode::FirstPerson) {
-                const int cx = screenWidth / 2, cy = screenHeight / 2;
-                
-                DrawLine(cx - 8, cy, cx + 8, cy, WHITE);
-                DrawLine(cx, cy - 8, cx, cy + 8, WHITE);
-            }
-
+            draw_stick(stick, screenWidth / 2, screenHeight / 2);
+            draw_throttle(drone, screenWidth - 50, screenHeight - 250);
             draw_info(view, drone);
         EndDrawing();
     }
