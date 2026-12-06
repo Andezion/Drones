@@ -9,7 +9,10 @@ Drone::Drone(Vector3 position) : position_(position) {}
 
 BoundingBox Drone::bounds_at(Vector3 p) const {
     const float h = half_size;
-    return { { p.x - h, p.y - h, p.z - h }, { p.x + h, p.y + h, p.z + h } };
+    return { 
+        { p.x - h, p.y - h, p.z - h }, 
+        { p.x + h, p.y + h, p.z + h } 
+    };
 }
 
 void Drone::update(const DroneInput &input, float yaw, float dt, const Hall &hall) {
