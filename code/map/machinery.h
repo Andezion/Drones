@@ -3,9 +3,8 @@
 #include "map/hall.h"
 
 struct MachineryDef {
-    float x, z;
+    float x, z, y;
     float w, l, h;
-    float y;
     Color color;
 };
 

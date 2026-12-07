@@ -9,6 +9,10 @@ const Color DANGER = { 190,  70,  50, 255 };
 
 const std::vector<MachineryDef> SCENARIOS[Machinery::SCENARIO_COUNT] = {
     {
+        {-10.0f, -10.0f, 5.0f, 10.0f, 15.0f, 1.0f, BOX},
+    },
+
+    {
         { -15.0f, -10.0f, 4.0f, 4.0f, 3.0f, 0.0f, BOX },
         { -15.0f,  -6.0f, 3.0f, 3.0f, 2.0f, 0.0f, BOX },
         {  12.0f,   8.0f, 5.0f, 3.0f, 4.0f, 0.0f, BOX },
@@ -52,13 +56,15 @@ const std::vector<MachineryDef> SCENARIOS[Machinery::SCENARIO_COUNT] = {
 
 BoundingBox to_box(const MachineryDef &d) {
     return {
-        { d.x - d.w / 2.0f, d.y,       d.z - d.l / 2.0f },
+        { d.x - d.w / 2.0f, d.y,d.z - d.l / 2.0f },
         { d.x + d.w / 2.0f, d.y + d.h, d.z + d.l / 2.0f },
     };
 }
 
 void Machinery::load(Hall &hall, int index) {
-    if (index < 0 || index >= SCENARIO_COUNT) return;
+    if (index < 0 || index >= SCENARIO_COUNT) {
+        return;
+    }
 
     for (const MachineryDef &d : SCENARIOS[index]) {
         hall.add_obstacle(to_box(d), d.color);

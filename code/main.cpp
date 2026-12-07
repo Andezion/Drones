@@ -128,7 +128,7 @@ int main(void)
     InitWindow(screenWidth, screenHeight, "Drones");
 
     Hall hall(160.0f, 60.0f, 12.0f);
-    Machinery::load(hall, 2);
+    Machinery::load(hall, 0);
     Drone drone({ 0.0f, 2.0f, 0.0f });
 
     Camera camera = {};
