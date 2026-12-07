@@ -3,6 +3,7 @@
 
 #include "drone/drone.h"
 #include "map/hall.h"
+#include "map/machinery.h"
 
 #include <cmath>
 
@@ -127,6 +128,7 @@ int main(void)
     InitWindow(screenWidth, screenHeight, "Drones");
 
     Hall hall(60.0f, 40.0f, 12.0f);
+    Machinery::load(hall, 5);
     Drone drone({ 0.0f, 2.0f, 0.0f });
 
     Camera camera = {};
