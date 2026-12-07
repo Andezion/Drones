@@ -1,30 +1,17 @@
 #pragma once
 
-#include "raylib.h"
+#include "map/hall.h"
 
-#include <vector>
-
-class MapStorage;
-
-struct Machinery {
-    BoundingBox bounds;
+struct MachineryDef {
+    float x, z;
+    float w, l, h;
+    float y;
     Color color;
 };
 
-class MachineryDelegator {
+class Machinery {
 public:
-    MachineryDelegator(int map_type) = default;
+    static constexpr int SCENARIO_COUNT = 6;
 
-    void draw() const;
-
-    void add_machinery(const BoundingBox &bounds, Color color);
-
-    const std::vector<Machinery> &machinery() const { 
-        return machinery_; 
-    }
-
-    bool collides(const BoundingBox &box) const;
-
-private:
-    std::vector<Machinery> machinery_;
+    static void load(Hall &hall, int index);
 };
