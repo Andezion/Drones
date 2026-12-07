@@ -1,5 +1,9 @@
 # Acoustic Drone Inspector - documentation
 
+[![Build](https://github.com/Andezion/Drones/actions/workflows/build.yml/badge.svg)](https://github.com/Andezion/Drones/actions/workflows/build.yml)
+
+Supported systems: **Linux x64**, **Windows x64**. How each platform is built and checked: [build/README.md](build/README.md).
+
 In short: a drone without a camera inspects an industrial hall **using sound only**, finds the equipment, determines its condition and submits a report to the maintenance service. The competition runs in our 3D simulator (C++ / raylib). The simulator is both the competition arena and the tool for demonstrating feasibility.
 
 > Status - **draft (INVESTIGATE)**. All figures marked `[ASSUMPTION]` are assumptions that still need to be verified. The `[DEMONSTRATED]` mark appears only after an actual simulation or analysis.
