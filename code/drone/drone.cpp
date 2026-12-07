@@ -28,14 +28,14 @@ Vector3 Drone::right() const {
 }
 
 void Drone::update(const DroneInput &input, float dt, const Hall &hall) {
-    const Quaternion q_pitch = QuaternionFromAxisAngle(right(), input.stick.y * pitch_rate * dt);
-    const Quaternion q_roll = QuaternionFromAxisAngle(forward(), input.stick.x * roll_rate * dt);
-    const Quaternion q_yaw = QuaternionFromAxisAngle(up(), -input.stick.x * yaw_rate * dt);
+    yaw_ -= input.stick.x * yaw_rate * dt;
+    yaw_ = Wrap(yaw_, -PI, PI);
 
-    rotation_ = QuaternionMultiply(q_pitch, rotation_);
-    rotation_ = QuaternionMultiply(q_roll, rotation_);
-    rotation_ = QuaternionMultiply(q_yaw, rotation_);
-    rotation_ = QuaternionNormalize(rotation_);
+    pitch_ = Clamp(pitch_ + input.stick.y * pitch_rate * dt, -max_pitch, max_pitch);
+
+    const Quaternion q_yaw = QuaternionFromAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw_);
+    const Quaternion q_pitch = QuaternionFromAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch_);
+    rotation_ = QuaternionNormalize(QuaternionMultiply(q_yaw, q_pitch));
 
     speed_ = Clamp(speed_ + input.throttle * acceleration * dt, 0.0f, max_speed);
 

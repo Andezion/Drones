@@ -40,8 +40,8 @@ public:
     float max_speed = 10.0f;
     float acceleration = 8.0f;
     float pitch_rate = 1.5f;
-    float roll_rate = 2.5f;
     float yaw_rate = 1.0f;
+    float max_pitch = 1.4f; 
     float half_size = 0.4f;
 
 private:
@@ -50,5 +50,7 @@ private:
 
     Vector3 position_;
     Quaternion rotation_;
+    float yaw_ = 0.0f;
+    float pitch_ = 0.0f;
     float speed_ = 0.0f;
 };
