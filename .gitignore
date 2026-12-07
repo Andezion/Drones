@@ -2,3 +2,5 @@ docs/simulator.md
 code/build/
 code/external/
 .vscode/
+build/*/out/
+build/*/out-cross/
