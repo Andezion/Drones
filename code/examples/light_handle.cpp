@@ -3,13 +3,13 @@
 #include "rlgl.h"
 
 // Custom Blend Modes
-#define RLGL_SRC_ALPHA  0x0302
-#define RLGL_MIN        0x8007
-#define RLGL_MAX        0x8008
+#define RLGL_SRC_ALPHA 0x0302
+#define RLGL_MIN 0x8007
+#define RLGL_MAX 0x8008
 
-#define MAX_BOXES       20
-#define MAX_SHADOWS     MAX_BOXES*3     // MAX_BOXES*3 - Each box can cast up to two shadow volumes for the edges it is away from, and one for the box itself
-#define MAX_LIGHTS      16
+#define MAX_BOXES 20
+#define MAX_SHADOWS MAX_BOXES * 3 // MAX_BOXES * 3 - Each box can cast up to two shadow volumes for the edges it is away from, and one for the box itself
+#define MAX_LIGHTS 16
 
 // Shadow geometry type
 typedef struct ShadowGeometry {
@@ -18,14 +18,14 @@ typedef struct ShadowGeometry {
 
 // Light info type
 typedef struct LightInfo {
-    bool active;                // Is this light slot active?
-    bool dirty;                 // Does this light need to be updated?
-    bool valid;                 // Is this light in a valid position?
+    bool active; // Is this light slot active?
+    bool dirty; // Does this light need to be updated?
+    bool valid; // Is this light in a valid position?
 
-    Vector2 position;           // Light position
-    RenderTexture mask;         // Alpha mask for the light
-    float outerRadius;          // The distance the light touches
-    Rectangle bounds;           // A cached rectangle of the light bounds to help with culling
+    Vector2 position; // Light position
+    RenderTexture mask; // Alpha mask for the light
+    float outerRadius; // The distance the light touches
+    Rectangle bounds; // A cached rectangle of the light bounds to help with culling
 
     ShadowGeometry shadows[MAX_SHADOWS];
     int shadowCount;
@@ -33,7 +33,7 @@ typedef struct LightInfo {
 
 static LightInfo lights[MAX_LIGHTS] = { 0 };
 
-// Move a light and mark it as dirty so that we update it's mask next frame
+// Move a light and mark it as dirty so that we update its mask next frame
 static void MoveLight(int slot, float x, float y);
 // Compute a shadow volume for the edge
 static void ComputeShadowVolumeForEdge(int slot, Vector2 sp, Vector2 ep);
@@ -41,7 +41,7 @@ static void ComputeShadowVolumeForEdge(int slot, Vector2 sp, Vector2 ep);
 static void DrawLightMask(int slot);
 // Setup a light
 static void SetupLight(int slot, float x, float y, float radius);
-// See if a light needs to update it's mask
+// See if a light needs to update its mask
 static bool UpdateLight(int slot, Rectangle* boxes, int count);
 // Set up some boxes
 static void SetupBoxes(Rectangle *boxes, int *count);
@@ -72,10 +72,10 @@ int main(void)
 
     bool showLines = false;
 
-    SetTargetFPS(60);               // Set our game to run at 60 frames-per-second
+    SetTargetFPS(60); // Set our game to run at 60 frames-per-second
 
     // Main game loop
-    while (!WindowShouldClose())    // Detect window close button or ESC key
+    while (!WindowShouldClose()) // Detect window close button or ESC key
     {
         // Drag light 0
         if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) MoveLight(0, GetMousePosition().x, GetMousePosition().y);
@@ -94,7 +94,9 @@ int main(void)
         bool dirtyLights = false;
         for (int i = 0; i < MAX_LIGHTS; i++)
         {
-            if (UpdateLight(i, boxes, boxCount)) dirtyLights = true;
+            if (UpdateLight(i, boxes, boxCount)) {
+                dirtyLights = true;
+            }
         }
 
         // Update the light mask
@@ -112,7 +114,9 @@ int main(void)
                 // Merge in all the light masks
                 for (int i = 0; i < MAX_LIGHTS; i++)
                 {
-                    if (lights[i].active) DrawTextureRec(lights[i].mask.texture, (Rectangle){ 0, 0, (float)GetScreenWidth(), -(float)GetScreenHeight() }, Vector2Zero(), WHITE);
+                    if (lights[i].active) {
+                        DrawTextureRec(lights[i].mask.texture, Rectangle{ 0, 0, static_cast<float>(GetScreenWidth()), -static_cast<float>(GetScreenHeight()) }, Vector2Zero(), WHITE);
+                    }
                 }
 
                 rlDrawRenderBatchActive();
@@ -127,15 +131,17 @@ int main(void)
             ClearBackground(BLACK);
 
             // Draw the tile background
-            DrawTextureRec(texBackground, (Rectangle){ 0, 0, (float)GetScreenWidth(), (float)GetScreenHeight() }, Vector2Zero(), WHITE);
+            DrawTextureRec(texBackground, Rectangle{ 0, 0, static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()) }, Vector2Zero(), WHITE);
 
             // Overlay the shadows from all the lights
-            DrawTextureRec(rtLightMask.texture, (Rectangle){ 0, 0, (float)GetScreenWidth(), -(float)GetScreenHeight() }, Vector2Zero(), ColorAlpha(WHITE, showLines? 0.75f : 1.0f));
+            DrawTextureRec(rtLightMask.texture, Rectangle{ 0, 0, static_cast<float>(GetScreenWidth()), -static_cast<float>(GetScreenHeight()) }, Vector2Zero(), ColorAlpha(WHITE, showLines? 0.75f : 1.0f));
 
             // Draw the lights
             for (int i = 0; i < MAX_LIGHTS; i++)
             {
-                if (lights[i].active) DrawCircle((int)lights[i].position.x, (int)lights[i].position.y, 10, (i == 0)? YELLOW : WHITE);
+                if (lights[i].active) {
+                    DrawCircle(static_cast<int>(lights[i].position.x), static_cast<int>(lights[i].position.y), 10, (i == 0)? YELLOW : WHITE);
+                }
             }
 
             if (showLines)
@@ -147,9 +153,11 @@ int main(void)
 
                 for (int b = 0; b < boxCount; b++)
                 {
-                    if (CheckCollisionRecs(boxes[b],lights[0].bounds)) DrawRectangleRec(boxes[b], PURPLE);
+                    if (CheckCollisionRecs(boxes[b],lights[0].bounds)) {
+                        DrawRectangleRec(boxes[b], PURPLE);
+                    }
 
-                    DrawRectangleLines((int)boxes[b].x, (int)boxes[b].y, (int)boxes[b].width, (int)boxes[b].height, DARKBLUE);
+                    DrawRectangleLines(static_cast<int>(boxes[b].x), static_cast<int>(boxes[b].y), static_cast<int>(boxes[b].width), static_cast<int>(boxes[b].height), DARKBLUE);
                 }
 
                 DrawText("(F1) Hide Shadow Volumes", 10, 50, 10, GREEN);
@@ -170,10 +178,12 @@ int main(void)
     UnloadRenderTexture(rtLightMask);
     for (int i = 0; i < MAX_LIGHTS; i++)
     {
-        if (lights[i].active) UnloadRenderTexture(lights[i].mask);
+        if (lights[i].active) {
+            UnloadRenderTexture(lights[i].mask);
+        }
     }
 
-    CloseWindow();        // Close window and OpenGL context
+    CloseWindow(); // Close window and OpenGL context
 
     return 0;
 }
@@ -194,7 +204,9 @@ static void MoveLight(int slot, float x, float y)
 // It takes the edge and projects it back by the light radius and turns it into a quad
 static void ComputeShadowVolumeForEdge(int slot, Vector2 sp, Vector2 ep)
 {
-    if (lights[slot].shadowCount >= MAX_SHADOWS) return;
+    if (lights[slot].shadowCount >= MAX_SHADOWS) {
+        return;
+    }
 
     float extension = lights[slot].outerRadius*2;
 
@@ -220,8 +232,8 @@ static void SetupLight(int slot, float x, float y, float radius)
     lights[slot].mask = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
     lights[slot].outerRadius = radius;
 
-    lights[slot].bounds.width = radius*2;
-    lights[slot].bounds.height = radius*2;
+    lights[slot].bounds.width = radius * 2;
+    lights[slot].bounds.height = radius * 2;
 
     MoveLight(slot, x, y);
 
@@ -232,7 +244,9 @@ static void SetupLight(int slot, float x, float y, float radius)
 // See if a light needs to update it's mask
 static bool UpdateLight(int slot, Rectangle* boxes, int count)
 {
-    if (!lights[slot].active || !lights[slot].dirty) return false;
+    if (!lights[slot].active || !lights[slot].dirty) {
+        return false;
+    }
 
     lights[slot].dirty = false;
     lights[slot].shadowCount = 0;
@@ -241,39 +255,51 @@ static bool UpdateLight(int slot, Rectangle* boxes, int count)
     for (int i = 0; i < count; i++)
     {
         // Are we in a box? if so we are not valid
-        if (CheckCollisionPointRec(lights[slot].position, boxes[i])) return false;
+        if (CheckCollisionPointRec(lights[slot].position, boxes[i])) {
+            return false;
+        }
 
         // If this box is outside our bounds, we can skip it
-        if (!CheckCollisionRecs(lights[slot].bounds, boxes[i])) continue;
+        if (!CheckCollisionRecs(lights[slot].bounds, boxes[i])) {
+            continue;
+        }
 
         // Check the edges that are on the same side we are, and cast shadow volumes out from them
 
         // Top
-        Vector2 sp = (Vector2){ boxes[i].x, boxes[i].y };
-        Vector2 ep = (Vector2){ boxes[i].x + boxes[i].width, boxes[i].y };
+        Vector2 sp = Vector2{ boxes[i].x, boxes[i].y };
+        Vector2 ep = Vector2{ boxes[i].x + boxes[i].width, boxes[i].y };
 
-        if (lights[slot].position.y > ep.y) ComputeShadowVolumeForEdge(slot, sp, ep);
+        if (lights[slot].position.y > ep.y) {
+            ComputeShadowVolumeForEdge(slot, sp, ep);
+        }
 
         // Right
         sp = ep;
         ep.y += boxes[i].height;
-        if (lights[slot].position.x < ep.x) ComputeShadowVolumeForEdge(slot, sp, ep);
+        if (lights[slot].position.x < ep.x) {
+            ComputeShadowVolumeForEdge(slot, sp, ep);
+        }
 
         // Bottom
         sp = ep;
         ep.x -= boxes[i].width;
-        if (lights[slot].position.y < ep.y) ComputeShadowVolumeForEdge(slot, sp, ep);
+        if (lights[slot].position.y < ep.y) {
+            ComputeShadowVolumeForEdge(slot, sp, ep);
+        }
 
         // Left
         sp = ep;
         ep.y -= boxes[i].height;
-        if (lights[slot].position.x > ep.x) ComputeShadowVolumeForEdge(slot, sp, ep);
+        if (lights[slot].position.x > ep.x) {
+            ComputeShadowVolumeForEdge(slot, sp, ep);
+        }
 
         // The box itself
-        lights[slot].shadows[lights[slot].shadowCount].vertices[0] = (Vector2){ boxes[i].x, boxes[i].y };
-        lights[slot].shadows[lights[slot].shadowCount].vertices[1] = (Vector2){ boxes[i].x, boxes[i].y + boxes[i].height };
-        lights[slot].shadows[lights[slot].shadowCount].vertices[2] = (Vector2){ boxes[i].x + boxes[i].width, boxes[i].y + boxes[i].height };
-        lights[slot].shadows[lights[slot].shadowCount].vertices[3] = (Vector2){ boxes[i].x + boxes[i].width, boxes[i].y };
+        lights[slot].shadows[lights[slot].shadowCount].vertices[0] = Vector2{ boxes[i].x, boxes[i].y };
+        lights[slot].shadows[lights[slot].shadowCount].vertices[1] = Vector2{ boxes[i].x, boxes[i].y + boxes[i].height };
+        lights[slot].shadows[lights[slot].shadowCount].vertices[2] = Vector2{ boxes[i].x + boxes[i].width, boxes[i].y + boxes[i].height };
+        lights[slot].shadows[lights[slot].shadowCount].vertices[3] = Vector2{ boxes[i].x + boxes[i].width, boxes[i].y };
         lights[slot].shadowCount++;
     }
 
@@ -297,7 +323,9 @@ static void DrawLightMask(int slot)
         rlSetBlendMode(BLEND_CUSTOM);
 
         // If we are valid, then draw the light radius to the alpha mask
-        if (lights[slot].valid) DrawCircleGradient((int)lights[slot].position.x, (int)lights[slot].position.y, lights[slot].outerRadius, ColorAlpha(WHITE, 0), WHITE);
+        if (lights[slot].valid) {
+            DrawCircleGradient(static_cast<int>(lights[slot].position.x), static_cast<int>(lights[slot].position.y), lights[slot].outerRadius, ColorAlpha(WHITE, 0), WHITE);
+        }
 
         rlDrawRenderBatchActive();
 
@@ -323,15 +351,15 @@ static void DrawLightMask(int slot)
 // Set up some boxes
 static void SetupBoxes(Rectangle *boxes, int *count)
 {
-    boxes[0] = (Rectangle){ 150,80, 40, 40 };
-    boxes[1] = (Rectangle){ 1200, 700, 40, 40 };
-    boxes[2] = (Rectangle){ 200, 600, 40, 40 };
-    boxes[3] = (Rectangle){ 1000, 50, 40, 40 };
-    boxes[4] = (Rectangle){ 500, 350, 40, 40 };
+    boxes[0] = Rectangle{ 150,80, 40, 40 };
+    boxes[1] = Rectangle{ 1200, 700, 40, 40 };
+    boxes[2] = Rectangle{ 200, 600, 40, 40 };
+    boxes[3] = Rectangle{ 1000, 50, 40, 40 };
+    boxes[4] = Rectangle{ 500, 350, 40, 40 };
 
     for (int i = 5; i < MAX_BOXES; i++)
     {
-        boxes[i] = (Rectangle){(float)GetRandomValue(0,GetScreenWidth()), (float)GetRandomValue(0,GetScreenHeight()), (float)GetRandomValue(10,100), (float)GetRandomValue(10,100) };
+        boxes[i] = Rectangle{static_cast<float>(GetRandomValue(0,GetScreenWidth())), static_cast<float>(GetRandomValue(0,GetScreenHeight())), static_cast<float>(GetRandomValue(10,100)), static_cast<float>(GetRandomValue(10,100)) };
     }
 
     *count = MAX_BOXES;
