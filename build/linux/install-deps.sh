@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Installs the compiler, CMake and the system libraries raylib needs.
-# Supports apt (Debian/Ubuntu), dnf (Fedora) and pacman (Arch).
 
 set -euo pipefail
 
