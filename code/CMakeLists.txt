@@ -49,6 +49,8 @@ target_include_directories(drones_core SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_D
 target_include_directories(drones_core INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(drones_core INTERFACE raylib)
 
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY $<1:${CMAKE_BINARY_DIR}/bin>)
+
 add_executable(${PROJECT_NAME} main.cpp)
 target_link_libraries(${PROJECT_NAME} PRIVATE drones_core)
 
@@ -57,5 +59,4 @@ foreach(src ${EXAMPLE_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     add_executable(${name} ${src})
     target_link_libraries(${name} PRIVATE drones_core)
-    set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/examples)
 endforeach()
