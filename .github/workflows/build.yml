@@ -11,20 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install raylib build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libx11-dev libxrandr-dev libxi-dev \
-            libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev \
-            libwayland-dev libxkbcommon-dev
+      - name: Install dependencies
+        run: ./build/linux/install-deps.sh
       - name: Build
         run: ./build/linux/build.sh Release
       - uses: actions/upload-artifact@v4
         with:
           name: Drones-linux-x64
-          path: |
-            build/linux/out/Drones
-            build/linux/out/examples/
+          path: build/linux/out/bin/
 
   windows:
     name: Windows (MSVC)
@@ -37,9 +31,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Drones-windows-x64
-          path: |
-            build/windows/out/Release/Drones.exe
-            build/windows/out/examples/Release/*.exe
+          path: build/windows/out/bin/*.exe
 
   windows-cross:
     name: Windows (MinGW cross-build from Linux)
