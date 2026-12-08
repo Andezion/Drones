@@ -20,4 +20,4 @@ echo "==> Building"
 cmake --build "$OUT_DIR" --parallel
 
 echo "==> OK: Windows cross-build succeeded"
-echo "    Output: $OUT_DIR/Drones.exe"
+echo "    Output: $OUT_DIR/bin/"
