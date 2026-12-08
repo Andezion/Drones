@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Native Linux build of the simulator.
-# Usage:  build/linux/build.sh [Release|Debug] [target]
-#         target = Drones or an example name (camera_handle, ...); empty = build everything
-# Output: build/linux/out/bin/
 
 set -euo pipefail
 
@@ -21,7 +17,6 @@ for tool in cmake c++; do
     command -v "$tool" >/dev/null || { echo "error: '$tool' not found" >&2; deps_hint; exit 1; }
 done
 
-# Configure only on the first run or when the build type changes.
 if [[ ! -f "$OUT_DIR/CMakeCache.txt" || "$(cat "$OUT_DIR/.build_type" 2>/dev/null)" != "$BUILD_TYPE" ]]; then
     gen=()
     if [[ ! -f "$OUT_DIR/CMakeCache.txt" ]] && command -v ninja >/dev/null; then
