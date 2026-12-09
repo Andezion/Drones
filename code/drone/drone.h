@@ -33,6 +33,10 @@ public:
         return speed_;
     }
 
+    bool collided() const {
+        return collided_;
+    }
+
     Vector3 forward() const;
     Vector3 up() const;
     Vector3 right() const;
@@ -53,4 +57,5 @@ private:
     float yaw_ = 0.0f;
     float pitch_ = 0.0f;
     float speed_ = 0.0f;
+    bool collided_ = false;
 };
