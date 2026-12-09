@@ -9,8 +9,8 @@ const Color DANGER = { 190,  70,  50, 255 };
 
 const std::vector<MachineryDef> SCENARIOS[Machinery::SCENARIO_COUNT] = {
     {
-    { -80.0f + 10.0f / 2, 0.0f, -30.0f + 7.0f / 2, 10.0f, 20.0f, 7.0f, BOX },   // → -77.5, 0, -27.5
-    }, // level 0 
+        { -80.0f + 10.0f / 2, 0.0f, -30.0f + 20.0f / 2, 10.0f, 20.0f, 7.0f, BOX }, // будка: x [-80, -70], z [-30, -10]
+    }, // level 0
 
     {
         { -15.0f, 0.0f, -10.0f, 4.0f, 4.0f, 3.0f, BOX },
@@ -54,6 +54,17 @@ const std::vector<MachineryDef> SCENARIOS[Machinery::SCENARIO_COUNT] = {
     },
 };
 
+const SpawnDef DEFAULT_SPAWN = { { 0.0f, 2.0f, 0.0f }, 0.0f, 0.0f };
+
+const SpawnDef SPAWNS[Machinery::SCENARIO_COUNT] = {
+    { { -67.0f, 0.5f, -20.0f }, PI / 2.0f, 3.0f }, // level 0: квадрат перед будкой, лицом в зал (+X)
+    DEFAULT_SPAWN,
+    DEFAULT_SPAWN,
+    DEFAULT_SPAWN,
+    DEFAULT_SPAWN,
+    DEFAULT_SPAWN,
+};
+
 BoundingBox to_box(const MachineryDef &d) {
     return {
         { d.x - d.w / 2.0f, d.y, d.z - d.l / 2.0f },
@@ -69,4 +80,16 @@ void Machinery::load(Hall &hall, int index) {
     for (const MachineryDef &d : SCENARIOS[index]) {
         hall.add_obstacle(to_box(d), d.color);
     }
+
+    const SpawnDef &s = SPAWNS[index];
+    if (s.pad_size > 0.0f) {
+        hall.add_pad({ s.position.x, 0.0f, s.position.z }, s.pad_size, YELLOW);
+    }
+}
+
+SpawnDef Machinery::spawn(int index) {
+    if (index < 0 || index >= SCENARIO_COUNT) {
+        return DEFAULT_SPAWN;
+    }
+    return SPAWNS[index];
 }
