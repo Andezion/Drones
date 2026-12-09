@@ -68,6 +68,7 @@ void Drone::move(Vector3 delta, const Hall &hall) {
     }
 
     position_ = next;
+    collided_ = blocked;
 
     if (blocked) {
         speed_ = 0.0f;
