@@ -4,3 +4,4 @@ code/external/
 .vscode/
 build/*/out/
 build/*/out-cross/
+code/results.txt
