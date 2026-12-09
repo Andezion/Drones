@@ -9,6 +9,8 @@ if (MSVC)
     add_compile_options(/utf-8)
 endif()
 
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 find_package(raylib 5.5 QUIET)
 if (NOT raylib_FOUND)
     include(FetchContent)
