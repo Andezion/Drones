@@ -15,8 +15,6 @@ const std::vector<MachineryDef> SCENARIOS[Machinery::SCENARIO_COUNT] = {
         { -50.0f, 0.0f,  20.0f, 1.5f, 1.5f, 12.0f, STEEL },
         {   -40.0f, 0.0f, -20.0f, 1.5f, 1.5f, 12.0f, STEEL },
         {   -40.0f, 0.0f,  20.0f, 1.5f, 1.5f, 12.0f, STEEL },
-        {  50.0f, 0.0f, -20.0f, 1.5f, 1.5f, 12.0f, STEEL },
-        {  50.0f, 0.0f,  20.0f, 1.5f, 1.5f, 12.0f, STEEL },
         { -30.0f, 0.0f, -20.0f, 1.5f, 1.5f, 12.0f, STEEL },
         { -30.0f, 0.0f,  20.0f, 1.5f, 1.5f, 12.0f, STEEL },
         { -20.0f, 0.0f, -20.0f, 1.5f, 1.5f, 12.0f, STEEL },
@@ -33,6 +31,12 @@ const std::vector<MachineryDef> SCENARIOS[Machinery::SCENARIO_COUNT] = {
         {  30.0f, 0.0f,  20.0f, 1.5f, 1.5f, 12.0f, STEEL },
          {   40.0f, 0.0f, -20.0f, 1.5f, 1.5f, 12.0f, STEEL },
         {    40.0f, 0.0f,  20.0f, 1.5f, 1.5f, 12.0f, STEEL },
+        {  50.0f, 0.0f, -20.0f, 1.5f, 1.5f, 12.0f, STEEL },
+        {  50.0f, 0.0f,  20.0f, 1.5f, 1.5f, 12.0f, STEEL },
+        {  60.0f, 0.0f, -20.0f, 1.5f, 1.5f, 12.0f, STEEL },
+        {  60.0f, 0.0f,  20.0f, 1.5f, 1.5f, 12.0f, STEEL },
+        {  70.0f, 0.0f, -20.0f, 1.5f, 1.5f, 12.0f, STEEL },
+        {  70.0f, 0.0f,  20.0f, 1.5f, 1.5f, 12.0f, STEEL },
     }, // level 0
 
     {
