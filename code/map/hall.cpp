@@ -42,6 +42,22 @@ void Hall::add_obstacle(BoundingBox box, Color color) {
     solids_.push_back({ box, color });
 }
 
+void Hall::add_pad(Vector3 center, float size, Color color) {
+    pads_.push_back({ center, size, color });
+}
+
+void Hall::draw_pad(const Pad &p) const {
+    const float h = p.size / 2.0f;
+    const float t = 0.15f;  
+    const float y = 0.02f;  
+    const float th = 0.01f;
+    
+    DrawCube({ p.center.x, y, p.center.z - h }, p.size + t, th, t, p.color);
+    DrawCube({ p.center.x, y, p.center.z + h }, p.size + t, th, t, p.color);
+    DrawCube({ p.center.x - h, y, p.center.z }, t, th, p.size + t, p.color);
+    DrawCube({ p.center.x + h, y, p.center.z }, t, th, p.size + t, p.color);
+}
+
 bool Hall::collides(const BoundingBox &box) const {
     for (const Solid &s : solids_) {
         if (CheckCollisionBoxes(box, s.box)) return true;
@@ -68,4 +84,7 @@ void Hall::draw() const {
         draw_solid(s);
     }
     draw_floor_grid();
+    for (const Pad &p : pads_) {
+        draw_pad(p);
+    }
 }
