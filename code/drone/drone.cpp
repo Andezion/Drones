@@ -5,7 +5,10 @@
 #include "raymath.h"
 #include "rlgl.h"
 
-Drone::Drone(Vector3 position) : position_(position), rotation_(QuaternionIdentity()) {}
+Drone::Drone(Vector3 position, float yaw)
+    : position_(position),
+      rotation_(QuaternionFromAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw)),
+      yaw_(yaw) {}
 
 BoundingBox Drone::bounds_at(Vector3 p) const {
     const float h = half_size;
