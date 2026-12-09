@@ -17,6 +17,8 @@ public:
 
     void add_obstacle(BoundingBox box, Color color);
 
+    void add_pad(Vector3 center, float size, Color color);
+
     bool collides(const BoundingBox &box) const;
 
     const std::vector<Solid> &solids() const { 
@@ -42,5 +44,14 @@ private:
     float length_;
     float height_;
 
+    struct Pad {
+        Vector3 center;
+        float size;
+        Color color;
+    };
+
+    void draw_pad(const Pad &p) const;
+
     std::vector<Solid> solids_;
+    std::vector<Pad> pads_;
 };
