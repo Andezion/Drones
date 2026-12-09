@@ -128,7 +128,7 @@ int main(void)
     InitWindow(screenWidth, screenHeight, "Drones");
 
     Hall hall(160.0f, 60.0f, 12.0f);
-    const int level = 1;
+    const int level = 2;
     Machinery::load(hall, level);
     const SpawnDef spawn = Machinery::spawn(level);
     Drone drone(spawn.position, spawn.yaw);
