@@ -14,6 +14,18 @@ struct SpawnDef {
     float pad_size;  
 };
 
+struct FinishDef {
+    Vector3 center;
+    Vector3 size;
+
+    BoundingBox box() const {
+        return {
+            { center.x - size.x / 2.0f, center.y - size.y / 2.0f, center.z - size.z / 2.0f },
+            { center.x + size.x / 2.0f, center.y + size.y / 2.0f, center.z + size.z / 2.0f },
+        };
+    }
+};
+
 class Machinery {
 public:
     static constexpr int SCENARIO_COUNT = 6;
@@ -21,4 +33,6 @@ public:
     static void load(Hall &hall, int index);
 
     static SpawnDef spawn(int index);
+
+    static FinishDef finish(int index);
 };
