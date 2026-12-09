@@ -11,7 +11,7 @@ struct DroneInput {
 
 class Drone {
 public:
-    explicit Drone(Vector3 position);
+    explicit Drone(Vector3 position, float yaw = 0.0f);
 
     void update(const DroneInput &input, float dt, const Hall &hall);
 
