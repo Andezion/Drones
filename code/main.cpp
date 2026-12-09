@@ -6,6 +6,9 @@
 #include "map/machinery.h"
 
 #include <cmath>
+#include <ctime>
+#include <fstream>
+#include <vector>
 
 enum class ViewMode { FirstPerson, ThirdPerson };
 
@@ -105,19 +108,129 @@ static void draw_throttle(const Drone &drone, int x, int y) {
 }
 
 static void draw_info(const ViewState &view, const Drone &drone) {
-    DrawRectangle(5, 5, 300, 95, Fade(SKYBLUE, 0.5f));
-    DrawRectangleLines(5, 5, 300, 95, BLUE);
+    DrawRectangle(5, 5, 300, 110, Fade(SKYBLUE, 0.5f));
+    DrawRectangleLines(5, 5, 300, 110, BLUE);
 
     DrawText("Controls:", 15, 15, 10, BLACK);
     DrawText("- Steer: mouse (virtual stick)", 15, 30, 10, BLACK);
     DrawText("- Center stick: hold right mouse button", 15, 45, 10, BLACK);
     DrawText("- Speed up / slow down: W / S", 15, 60, 10, BLACK);
     DrawText("- Switch view: G", 15, 75, 10, BLACK);
+    DrawText("- Restart level: R", 15, 90, 10, BLACK);
 
     const Vector3 p = drone.position();
     DrawText(TextFormat("View: %s", view.mode == ViewMode::FirstPerson ? "FIRST PERSON" : "THIRD PERSON"),
              320, 15, 10, BLACK);
     DrawText(TextFormat("Pos: (%.2f, %.2f, %.2f)", p.x, p.y, p.z), 320, 30, 10, BLACK);
+}
+
+enum class Phase { Flying, LevelComplete, AllDone };
+
+struct LevelResult {
+    int level;
+    float time;
+    int attempts;
+};
+
+struct Run {
+    int level = 0;
+    Phase phase = Phase::Flying;
+    FinishDef finish = {};
+
+    float timer = 0.0f;        
+    bool timer_running = false; 
+    int attempts = 1;
+
+    float crash_flash = 0.0f;  
+    float phase_timer = 0.0f;  
+
+    std::vector<LevelResult> results;
+};
+
+static const char *RESULTS_FILE = "results.txt";
+
+static void save_result(const LevelResult &r) {
+    std::ofstream out(RESULTS_FILE, std::ios::app);
+    if (!out) {
+        return;
+    }
+    char stamp[32];
+    const std::time_t now = std::time(nullptr);
+    std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
+    out << stamp << "  level " << r.level << "  time " << TextFormat("%.2f", r.time)
+        << " s  attempts " << r.attempts << "\n";
+}
+
+static void restart_attempt(Run &run, Drone &drone, VirtualStick &stick, ViewState &view) {
+    const SpawnDef spawn = Machinery::spawn(run.level);
+    drone = Drone(spawn.position, spawn.yaw);
+    stick.value = { 0.0f, 0.0f };
+    view.snap = true;
+    run.timer = 0.0f;
+    run.timer_running = false;
+}
+
+static void load_level(Run &run, int level, Hall &hall, Drone &drone, VirtualStick &stick, ViewState &view) {
+    run.level = level;
+    run.phase = Phase::Flying;
+    run.attempts = 1;
+    run.crash_flash = 0.0f;
+    run.finish = Machinery::finish(level);
+
+    hall = Hall(160.0f, 60.0f, 12.0f);
+    Machinery::load(hall, level);
+
+    restart_attempt(run, drone, stick, view);
+}
+
+static void draw_finish(const FinishDef &f) {
+    DrawCubeV(f.center, f.size, Fade(GREEN, 0.25f));
+    DrawCubeWiresV(f.center, f.size, LIME);
+}
+
+static void draw_centered(const char *text, int y, int size, Color color, int screen_w) {
+    DrawText(text, (screen_w - MeasureText(text, size)) / 2, y, size, color);
+}
+
+static void draw_run_hud(const Run &run, int screen_w, int screen_h) {
+    const char *status = TextFormat("LEVEL %d / %d    TIME %.2f s    ATTEMPT %d",
+                                    run.level + 1, Machinery::SCENARIO_COUNT, run.timer, run.attempts);
+    draw_centered(status, 15, 24, RAYWHITE, screen_w);
+
+    if (run.phase == Phase::Flying && !run.timer_running) {
+        draw_centered("Press W to start - fly into the green zone", 50, 20, LIME, screen_w);
+    }
+
+    if (run.crash_flash > 0.0f) {
+        const float a = fminf(run.crash_flash, 1.0f);
+        draw_centered("CRASH! Restarting level", screen_h / 2 - 140, 40, Fade(RED, a), screen_w);
+    }
+
+    if (run.phase == Phase::LevelComplete) {
+        const LevelResult &r = run.results.back();
+        DrawRectangle(0, screen_h / 2 - 160, screen_w, 110, Fade(BLACK, 0.6f));
+        draw_centered(TextFormat("LEVEL %d COMPLETE", r.level + 1), screen_h / 2 - 150, 40, LIME, screen_w);
+        draw_centered(TextFormat("Time: %.2f s   Attempts: %d", r.time, r.attempts),
+                      screen_h / 2 - 100, 28, RAYWHITE, screen_w);
+    }
+
+    if (run.phase == Phase::AllDone) {
+        const int rows = static_cast<int>(run.results.size());
+        const int box_h = 140 + rows * 32;
+        const int top = (screen_h - box_h) / 2;
+        DrawRectangle(0, top, screen_w, box_h, Fade(BLACK, 0.8f));
+        draw_centered("ALL LEVELS COMPLETE", top + 15, 40, LIME, screen_w);
+
+        float total = 0.0f;
+        for (int i = 0; i < rows; ++i) {
+            const LevelResult &r = run.results[i];
+            total += r.time;
+            draw_centered(TextFormat("Level %d:  %6.2f s   (attempts: %d)", r.level + 1, r.time, r.attempts),
+                          top + 70 + i * 32, 24, RAYWHITE, screen_w);
+        }
+        draw_centered(TextFormat("Total: %.2f s   -   saved to %s   -   Enter: play again", total, RESULTS_FILE),
+                      top + 80 + rows * 32, 20, YELLOW, screen_w);
+    }
 }
 
 int main(void)
@@ -128,9 +241,7 @@ int main(void)
     InitWindow(screenWidth, screenHeight, "Drones");
 
     Hall hall(160.0f, 60.0f, 12.0f);
-    const int level = 2;
-    Machinery::load(hall, level);
-    const SpawnDef spawn = Machinery::spawn(level);
+    const SpawnDef spawn = Machinery::spawn(0);
     Drone drone(spawn.position, spawn.yaw);
 
     Camera camera = {};
@@ -139,6 +250,9 @@ int main(void)
 
     ViewState view;
     VirtualStick stick;
+
+    Run run;
+    load_level(run, 0, hall, drone, stick, view);
 
     DisableCursor();
     SetTargetFPS(60);
@@ -152,13 +266,62 @@ int main(void)
             view.snap = true;
         }
 
-        stick.update(dt);
+        run.crash_flash = fmaxf(run.crash_flash - dt, 0.0f);
 
-        DroneInput input;
-        input.stick = stick.output();
-        input.throttle = static_cast<float>(IsKeyDown(KEY_W)) - static_cast<float>(IsKeyDown(KEY_S));
+        switch (run.phase) {
+        case Phase::Flying: {
+            if (IsKeyPressed(KEY_R)) {
+                run.attempts++;
+                restart_attempt(run, drone, stick, view);
+                break;
+            }
 
-        drone.update(input, dt, hall);
+            stick.update(dt);
+
+            DroneInput input;
+            input.stick = stick.output();
+            input.throttle = static_cast<float>(IsKeyDown(KEY_W)) - static_cast<float>(IsKeyDown(KEY_S));
+
+            drone.update(input, dt, hall);
+
+            if (!run.timer_running && drone.current_speed() > 0.0f) {
+                run.timer_running = true;
+            }
+            if (run.timer_running) {
+                run.timer += dt;
+            }
+
+            if (drone.collided()) {
+                run.attempts++;
+                run.crash_flash = 1.5f;
+                restart_attempt(run, drone, stick, view);
+            } else if (CheckCollisionBoxes(drone.bounds(), run.finish.box())) {
+                const LevelResult r = { run.level, run.timer, run.attempts };
+                run.results.push_back(r);
+                save_result(r);
+                run.phase = Phase::LevelComplete;
+                run.phase_timer = 2.5f;
+            }
+            break;
+        }
+        case Phase::LevelComplete:
+            run.phase_timer -= dt;
+            if (run.phase_timer <= 0.0f) {
+                if (run.level + 1 < Machinery::SCENARIO_COUNT) {
+                    load_level(run, run.level + 1, hall, drone, stick, view);
+                } else {
+                    run.phase = Phase::AllDone;
+                }
+            }
+            break;
+        case Phase::AllDone:
+            if (IsKeyPressed(KEY_ENTER)) {
+                run.results.clear();
+                load_level(run, 0, hall, drone, stick, view);
+            }
+            break;
+        }
+
         update_camera(camera, view, drone, hall, dt);
 
         BeginDrawing();
@@ -169,11 +332,13 @@ int main(void)
                 if (view.mode == ViewMode::ThirdPerson) {
                     drone.draw();
                 }
+                draw_finish(run.finish);
             EndMode3D();
 
             draw_stick(stick, screenWidth / 2, screenHeight / 2);
             draw_throttle(drone, screenWidth - 50, screenHeight - 250);
             draw_info(view, drone);
+            draw_run_hud(run, screenWidth, screenHeight);
         EndDrawing();
     }
 
