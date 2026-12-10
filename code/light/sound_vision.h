@@ -9,6 +9,7 @@ class Drone;
 class Ear;
 class Hall;
 class Machine;
+struct Solid;
 
 class SoundVision {
 public:
@@ -58,7 +59,10 @@ private:
     void add_face(const BoundingBox &box, int axis, bool positive, const BoundingBox &interior);
     void add_line(Vector3 a, Vector3 b);
 
+    static Vector3 surface_tint(const Solid &s, int index);
+
     std::vector<Segment> segments_;
+    std::vector<Vector3> tint_; 
     std::vector<std::vector<Hit>> machine_hits_;
     std::vector<Ping> pings_;
 
