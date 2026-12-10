@@ -100,10 +100,10 @@ Color freq_color(float hz, float saturation, float value) {
     float hue;
     if (hz < HF_SPLIT_HZ) {
         const float t = Clamp(log10f(fmaxf(hz, F_MIN_HZ) / F_MIN_HZ) / log10f(HF_SPLIT_HZ / F_MIN_HZ), 0.0f, 1.0f);
-        hue = 8.0f + 42.0f * t;
+        hue = 160.0f * t; 
     } else {
         const float t = Clamp(log10f(hz / HF_SPLIT_HZ) / log10f(16.0f), 0.0f, 1.0f);
-        hue = 195.0f + 95.0f * t;
+        hue = 185.0f + 125.0f * t; 
     }
     return ColorFromHSV(hue, Clamp(saturation, 0.0f, 1.0f), Clamp(value, 0.0f, 1.0f));
 }
