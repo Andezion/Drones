@@ -2,13 +2,14 @@
 
 #include "raylib.h"
 
+#include <cstdint>
 #include <vector>
 
 class Drone;
 
 struct GateDef {
     Vector3 center;
-    float size; 
+    float size;
 };
 
 class Route {
@@ -24,17 +25,27 @@ public:
     }
 
     int passed() const {
-        return next_;
+        return passed_count_;
     }
 
     int total() const {
         return static_cast<int>(gates_.size());
     }
 
+    int required() const {
+        return (total() + 1) / 2;
+    }
+
+    bool enough() const {
+        return passed_count_ >= required();
+    }
+
 private:
     Vector3 direction(int i) const;
 
     std::vector<GateDef> gates_;
+    std::vector<uint8_t> passed_;
     Vector3 finish_ = { 0.0f, 0.0f, 0.0f };
     int next_ = 0;
+    int passed_count_ = 0;
 };
