@@ -30,9 +30,17 @@ struct FinishDef {
     }
 };
 
+enum class Objective {
+    None,    
+    Gates,    
+    Explore,  
+    Inspect,  
+};
+
 class Machinery {
 public:
     static constexpr int SCENARIO_COUNT = 6;
+    static constexpr float EXPLORE_TARGET = 0.95f;
 
     static void load(Hall &hall, int index);
 
@@ -43,6 +51,8 @@ public:
     static std::vector<Machine> machines(int index);
 
     static bool sound_vision(int index);
+
+    static Objective objective(int index);
 
     static std::vector<GateDef> route(int index);
 };
