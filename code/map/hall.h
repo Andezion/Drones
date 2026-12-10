@@ -7,6 +7,7 @@
 struct Solid {
     BoundingBox box;
     Color color;
+    bool visible = true; 
 };
 
 class Hall {
@@ -17,7 +18,11 @@ public:
 
     void add_obstacle(BoundingBox box, Color color);
 
+    void add_collider(BoundingBox box);
+
     void add_pad(Vector3 center, float size, Color color);
+
+    void draw_pads() const;
 
     bool collides(const BoundingBox &box) const;
 
