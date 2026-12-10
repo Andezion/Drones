@@ -3,7 +3,6 @@
 #include "raymath.h"
 #include "rlgl.h"
 
-#include <algorithm>
 #include <cmath>
 
 using namespace acoustics;
