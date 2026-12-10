@@ -20,7 +20,7 @@ public:
 
     void add_collider(BoundingBox box);
 
-    void add_pad(Vector3 center, float size, Color color);
+    void add_pad(Vector3 center, Vector2 size, Color color);
 
     void draw_pads() const;
 
@@ -51,7 +51,7 @@ private:
 
     struct Pad {
         Vector3 center;
-        float size;
+        Vector2 size;
         Color color;
     };
 
