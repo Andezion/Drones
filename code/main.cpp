@@ -2,10 +2,16 @@
 #include "raymath.h"
 
 #include "drone/drone.h"
+#include "light/glow_pass.h"
+#include "light/sound_vision.h"
+#include "light/spectrum_panel.h"
+#include "logic/ear.h"
 #include "map/hall.h"
+#include "map/machine.h"
 #include "map/machinery.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <vector>
@@ -107,9 +113,10 @@ static void draw_throttle(const Drone &drone, int x, int y) {
     DrawText(TextFormat("%.1f", drone.current_speed()), x - 4, y + h + 6, 10, WHITE);
 }
 
-static void draw_info(const ViewState &view, const Drone &drone) {
-    DrawRectangle(5, 5, 300, 110, Fade(SKYBLUE, 0.5f));
-    DrawRectangleLines(5, 5, 300, 110, BLUE);
+static void draw_info(const ViewState &view, const Drone &drone, bool sound_level) {
+    const int h = sound_level ? 140 : 110;
+    DrawRectangle(5, 5, 300, h, Fade(SKYBLUE, 0.5f));
+    DrawRectangleLines(5, 5, 300, h, BLUE);
 
     DrawText("Controls:", 15, 15, 10, BLACK);
     DrawText("- Steer: mouse (virtual stick)", 15, 30, 10, BLACK);
@@ -117,6 +124,10 @@ static void draw_info(const ViewState &view, const Drone &drone) {
     DrawText("- Speed up / slow down: W / S", 15, 60, 10, BLACK);
     DrawText("- Switch view: G", 15, 75, 10, BLACK);
     DrawText("- Restart level: R", 15, 90, 10, BLACK);
+    if (sound_level) {
+        DrawText("- Ping (echo): SPACE", 15, 105, 10, BLACK);
+        DrawText("- Organiser view (no sound vision): V", 15, 120, 10, BLACK);
+    }
 
     const Vector3 p = drone.position();
     DrawText(TextFormat("View: %s", view.mode == ViewMode::FirstPerson ? "FIRST PERSON" : "THIRD PERSON"),
@@ -170,7 +181,19 @@ static void restart_attempt(Run &run, Drone &drone, VirtualStick &stick, ViewSta
     run.timer_running = false;
 }
 
-static void load_level(Run &run, int level, Hall &hall, Drone &drone, VirtualStick &stick, ViewState &view) {
+// everything that makes and hears sound on the level
+struct SoundWorld {
+    std::vector<Machine> machines;
+    Ear ear;
+    SoundVision vision;
+    SpectrumPanel panel;
+    bool active = false;          // level is played through sound only
+    bool organiser_view = false;  // V - see the hall as it is (for development, prohibited for teams)
+    float time = 0.0f;
+};
+
+static void load_level(Run &run, int level, Hall &hall, Drone &drone, VirtualStick &stick, ViewState &view,
+                       SoundWorld &sound) {
     run.level = level;
     run.phase = Phase::Flying;
     run.attempts = 1;
@@ -180,12 +203,50 @@ static void load_level(Run &run, int level, Hall &hall, Drone &drone, VirtualSti
     hall = Hall(160.0f, 60.0f, 12.0f);
     Machinery::load(hall, level);
 
+    sound.machines = Machinery::machines(level);
+    sound.active = Machinery::sound_vision(level);
+    if (sound.active) {
+        sound.vision.build(hall, sound.machines);
+    }
+
     restart_attempt(run, drone, stick, view);
+
+    if (sound.active) {
+        // first echo from the start pad, so the pilot is not completely blind
+        sound.vision.ping(drone.position(), sound.time, hall);
+    }
 }
 
 static void draw_finish(const FinishDef &f) {
     DrawCubeV(f.center, f.size, Fade(GREEN, 0.25f));
     DrawCubeWiresV(f.center, f.size, LIME);
+}
+
+// in sound vision the finish is a sound beacon - always "heard", pulsing
+static void draw_finish_beacon(const FinishDef &f, float time) {
+    const float k = 0.55f + 0.45f * sinf(time * 4.0f);
+    DrawCubeWiresV(f.center, f.size, Fade(LIME, k));
+    const Vector3 inner = { f.size.x * 0.6f, f.size.y * 0.6f, f.size.z * 0.6f };
+    DrawCubeWiresV(f.center, inner, Fade(GREEN, 1.0f - k));
+}
+
+static void draw_sound_hud(const SoundWorld &sound, int screen_w, int screen_h) {
+    sound.panel.draw(sound.ear, 20, screen_h - 250, 520, 200);
+
+    const float ahead = sound.vision.range_ahead();
+    const bool close = ahead < 4.0f;
+    const char *range = ahead < SoundVision::RANGEFINDER_RANGE ? TextFormat("ECHO AHEAD %.1f m", ahead) : "ECHO AHEAD  ---";
+    DrawText(range, screen_w - 260, screen_h - 300, 20, close ? RED : SKYBLUE);
+
+    const float ready = sound.vision.ping_ready(sound.time);
+    DrawRectangleLines(screen_w - 260, screen_h - 272, 160, 10, Fade(GOLD, 0.7f));
+    DrawRectangle(screen_w - 259, screen_h - 271, static_cast<int>(158 * ready), 8, ready >= 1.0f ? GOLD : Fade(GOLD, 0.4f));
+    DrawText("PING", screen_w - 92, screen_h - 274, 10, GOLD);
+    DrawText(TextFormat("echo map: %.0f%%", 100.0f * sound.vision.revealed_share()), screen_w - 260, screen_h - 256, 10, GOLD);
+
+    if (sound.ear.residual_db() > 70.0f) {
+        DrawText("Too loud - slow down to hear the hall", screen_w / 2 - 170, 80, 20, Fade(ORANGE, 0.9f));
+    }
 }
 
 static void draw_centered(const char *text, int y, int size, Color color, int screen_w) {
@@ -233,7 +294,16 @@ static void draw_run_hud(const Run &run, int screen_w, int screen_h) {
     }
 }
 
-int main(void)
+// Drones.exe 4 - start from level 4 (handy while working on one level)
+static int start_level(int argc, char **argv) {
+    if (argc < 2) {
+        return 0;
+    }
+    const int level = std::atoi(argv[1]) - 1;
+    return (level >= 0 && level < Machinery::SCENARIO_COUNT) ? level : 0;
+}
+
+int main(int argc, char **argv)
 {
     const int screenWidth = 1800;
     const int screenHeight = 900;
@@ -251,8 +321,14 @@ int main(void)
     ViewState view;
     VirtualStick stick;
 
+    SoundWorld sound;
+    sound.panel.init();
+
+    GlowPass glow;
+    glow.init(screenWidth, screenHeight);
+
     Run run;
-    load_level(run, 0, hall, drone, stick, view);
+    load_level(run, start_level(argc, argv), hall, drone, stick, view, sound);
 
     DisableCursor();
     SetTargetFPS(60);
@@ -260,10 +336,14 @@ int main(void)
     while (!WindowShouldClose())
     {
         const float dt = GetFrameTime();
+        sound.time += dt;
 
         if (IsKeyPressed(KEY_G)) {
             view.mode = (view.mode == ViewMode::FirstPerson) ? ViewMode::ThirdPerson : ViewMode::FirstPerson;
             view.snap = true;
+        }
+        if (IsKeyPressed(KEY_V)) {
+            sound.organiser_view = !sound.organiser_view;
         }
 
         run.crash_flash = fmaxf(run.crash_flash - dt, 0.0f);
@@ -283,6 +363,10 @@ int main(void)
             input.throttle = static_cast<float>(IsKeyDown(KEY_W)) - static_cast<float>(IsKeyDown(KEY_S));
 
             drone.update(input, dt, hall);
+
+            if (sound.active && IsKeyPressed(KEY_SPACE)) {
+                sound.vision.ping(drone.position(), sound.time, hall);
+            }
 
             if (!run.timer_running && drone.current_speed() > 0.0f) {
                 run.timer_running = true;
@@ -308,7 +392,7 @@ int main(void)
             run.phase_timer -= dt;
             if (run.phase_timer <= 0.0f) {
                 if (run.level + 1 < Machinery::SCENARIO_COUNT) {
-                    load_level(run, run.level + 1, hall, drone, stick, view);
+                    load_level(run, run.level + 1, hall, drone, stick, view, sound);
                 } else {
                     run.phase = Phase::AllDone;
                 }
@@ -317,31 +401,67 @@ int main(void)
         case Phase::AllDone:
             if (IsKeyPressed(KEY_ENTER)) {
                 run.results.clear();
-                load_level(run, 0, hall, drone, stick, view);
+                load_level(run, 0, hall, drone, stick, view, sound);
             }
             break;
         }
 
+        if (sound.active) {
+            sound.ear.update(sound.machines, hall, drone.position(), drone.current_speed() / drone.max_speed);
+            sound.vision.update(dt, sound.time, sound.ear, sound.machines, drone, hall);
+            sound.panel.push(sound.ear);
+        }
+
         update_camera(camera, view, drone, hall, dt);
+
+        const bool sound_vision = sound.active && !sound.organiser_view;
+
+        if (sound_vision) {
+            glow.begin();
+                BeginMode3D(camera);
+                    sound.vision.draw(hall, sound.machines, sound.time);
+                    hall.draw_pads();
+                    if (view.mode == ViewMode::ThirdPerson) {
+                        drone.draw();
+                    }
+                    draw_finish_beacon(run.finish, sound.time);
+                EndMode3D();
+            glow.end();
+        }
 
         BeginDrawing();
             ClearBackground(BLACK);
 
-            BeginMode3D(camera);
-                hall.draw();
-                if (view.mode == ViewMode::ThirdPerson) {
-                    drone.draw();
-                }
-                draw_finish(run.finish);
-            EndMode3D();
+            if (sound_vision) {
+                glow.draw();
+            } else {
+                BeginMode3D(camera);
+                    hall.draw();
+                    for (const Machine &m : sound.machines) {
+                        m.draw_solid(sound.time);
+                    }
+                    if (view.mode == ViewMode::ThirdPerson) {
+                        drone.draw();
+                    }
+                    draw_finish(run.finish);
+                EndMode3D();
+            }
 
             draw_stick(stick, screenWidth / 2, screenHeight / 2);
             draw_throttle(drone, screenWidth - 50, screenHeight - 250);
-            draw_info(view, drone);
+            draw_info(view, drone, sound.active);
+            if (sound.active) {
+                draw_sound_hud(sound, screenWidth, screenHeight);
+                if (sound.organiser_view) {
+                    draw_centered("ORGANISER VIEW - not available to teams (V)", 80, 20, Fade(RED, 0.9f), screenWidth);
+                }
+            }
             draw_run_hud(run, screenWidth, screenHeight);
         EndDrawing();
     }
 
+    glow.unload();
+    sound.panel.unload();
     CloseWindow();
 
     return 0;
