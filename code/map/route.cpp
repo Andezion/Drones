@@ -54,8 +54,10 @@ void draw_chevron(Vector3 p, Vector3 dir, float s, Color c) {
 
 void Route::reset(const std::vector<GateDef> &gates, Vector3 finish) {
     gates_ = gates;
+    passed_.assign(gates_.size(), 0);
     finish_ = finish;
     next_ = 0;
+    passed_count_ = 0;
 }
 
 Vector3 Route::direction(int i) const {
@@ -67,18 +69,44 @@ Vector3 Route::direction(int i) const {
 
 void Route::update(const Drone &drone) {
     const Vector3 p = drone.position();
+    const Vector3 heading = flat(drone.forward());
     const int n = static_cast<int>(gates_.size());
-    
-    for (int i = next_; i < std::min(next_ + 2, n); ++i) {
+
+    for (int i = 0; i < n; ++i) {
+        if (passed_[i]) {
+            continue;
+        }
         const GateDef &g = gates_[i];
         const Vector3 d = direction(i);
+        if (Vector3DotProduct(heading, d) < 0.2f) {
+            continue;
+        }
         const Vector3 rel = Vector3Subtract(p, g.center);
         const float along = Vector3DotProduct(rel, d);
         const float lateral = Vector3Length(Vector3Subtract(rel, Vector3Scale(d, along)));
-        if (along > 0.0f && along < 3.0f && lateral < g.size * 0.75f) {
-            next_ = i + 1;
-            break;
+        if (fabsf(along) > 1.0f || lateral > g.size * 0.6f) {
+            continue;
         }
+
+        passed_[i] = 1;
+        ++passed_count_;
+
+        next_ = n;
+        for (int k = i + 1; k < n; ++k) {
+            if (!passed_[k]) {
+                next_ = k;
+                break;
+            }
+        }
+        if (next_ == n) {
+            for (int k = 0; k < n; ++k) {
+                if (!passed_[k]) {
+                    next_ = k;
+                    break;
+                }
+            }
+        }
+        break;
     }
 }
 
@@ -90,7 +118,7 @@ void Route::draw(float time) const {
 
     for (int i = 0; i < n; ++i) {
         const Vector3 dir = direction(i);
-        if (i < next_) {
+        if (passed_[i]) {
             draw_frame(gates_[i], dir, Fade(DONE_COLOR, 0.35f), 0.9f);
         } else if (i == next_) {
             const float k = 0.75f + 0.25f * sinf(time * 5.0f);
