@@ -181,14 +181,13 @@ static void restart_attempt(Run &run, Drone &drone, VirtualStick &stick, ViewSta
     run.timer_running = false;
 }
 
-// everything that makes and hears sound on the level
 struct SoundWorld {
     std::vector<Machine> machines;
     Ear ear;
     SoundVision vision;
     SpectrumPanel panel;
-    bool active = false;          // level is played through sound only
-    bool organiser_view = false;  // V - see the hall as it is (for development, prohibited for teams)
+    bool active = false;          
+    bool organiser_view = false;  
     float time = 0.0f;
 };
 
@@ -212,7 +211,6 @@ static void load_level(Run &run, int level, Hall &hall, Drone &drone, VirtualSti
     restart_attempt(run, drone, stick, view);
 
     if (sound.active) {
-        // first echo from the start pad, so the pilot is not completely blind
         sound.vision.ping(drone.position(), sound.time, hall);
     }
 }
@@ -222,7 +220,6 @@ static void draw_finish(const FinishDef &f) {
     DrawCubeWiresV(f.center, f.size, LIME);
 }
 
-// in sound vision the finish is a sound beacon - always "heard", pulsing
 static void draw_finish_beacon(const FinishDef &f, float time) {
     const float k = 0.55f + 0.45f * sinf(time * 4.0f);
     DrawCubeWiresV(f.center, f.size, Fade(LIME, k));
@@ -294,7 +291,6 @@ static void draw_run_hud(const Run &run, int screen_w, int screen_h) {
     }
 }
 
-// Drones.exe 4 - start from level 4 (handy while working on one level)
 static int start_level(int argc, char **argv) {
     if (argc < 2) {
         return 0;
