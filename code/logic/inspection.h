@@ -19,6 +19,9 @@ struct Diagnosis {
     MachineState truth;
     bool logged = false;
     bool said_fault = false;
+    int level = 0;          
+    int points = 1;         
+    float mean_dev = 0.0f;  
 
     bool correct() const {
         return logged && said_fault == (truth != MachineState::Normal);
@@ -28,16 +31,25 @@ struct Diagnosis {
 
 class Inspection {
 public:
-    static constexpr float READ_RANGE = 7.0f; 
-    static constexpr float READ_TIME = 2.0f;   
-    static constexpr float MAX_SPEED = 3.0f;   
+    static constexpr float READ_RANGE = 7.0f;
+    static constexpr float READ_TIME = 2.0f;
+    static constexpr float MAX_SPEED = 3.0f;
 
-    void reset(const std::vector<Machine> &machines);
+    static constexpr int PROBES = 5;
+    static constexpr float PROBE_STANDOFF = 2.0f;  
+    static constexpr float PROBE_RANGE = 1.3f;     
+    static constexpr float PROBE_TIME = 1.2f;     
+
+    void reset(const std::vector<Machine> &machines, int level = 0, bool multipoint = false);
 
     void update(float dt, const std::vector<Machine> &machines, const Hall &hall, const Ear &ear, const Drone &drone);
 
     bool active() const {
         return !diag_.empty();
+    }
+
+    bool multipoint() const {
+        return multipoint_;
     }
 
     bool modal() const {
@@ -58,27 +70,52 @@ public:
         return diag_;
     }
 
+    void draw_points(float time) const;
+
     void draw_hud(const std::vector<Machine> &machines, Camera camera, int screen_w, int screen_h) const;
 
     void draw_modal(const std::vector<Machine> &machines, int screen_w, int screen_h) const;
 
 private:
+    using Bins = std::array<float, Ear::BINS>;
+
+    struct Probe {
+        Vector3 pos = { 0.0f, 0.0f, 0.0f };
+        bool done = false;
+        float dev = 0.0f;  
+        Bins measured {};
+        Bins reference {};
+    };
+    using ProbeSet = std::array<Probe, PROBES>;
+
     void clear_recording();
+    void update_single(float dt, const std::vector<Machine> &machines, const Hall &hall, const Ear &ear,
+                       const Drone &drone);
+    void update_multi(float dt, const std::vector<Machine> &machines, const Hall &hall, const Ear &ear,
+                      const Drone &drone);
+    void take_measurement(Bins &out);
+    int probes_done(int machine) const;
 
     std::vector<Diagnosis> diag_;
+    bool multipoint_ = false;
+    std::vector<ProbeSet> probes_;
 
     int target_ = -1;
+    int probe_ = -1;      
     float target_d_ = 0.0f;
+    int near_ = -1;       
     float progress_ = 0.0f;
     bool too_fast_ = false;
-    std::array<float, Ear::BINS> acc_ {};
+    Bins acc_ {};
     int frames_ = 0;
 
     int modal_ = -1;
     float modal_d_ = 0.0f;
-    std::array<float, Ear::BINS> measured_ {};
-    std::array<float, Ear::BINS> reference_ {};
+    Bins measured_ {};
+    Bins reference_ {};
+    std::array<float, PROBES> modal_dev_ {};
     uint32_t takes_ = 0;
 };
 
 const char *machine_instruction(MachineType t);
+const char *probe_name(int k);
