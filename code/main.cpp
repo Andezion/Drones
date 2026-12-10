@@ -6,6 +6,7 @@
 #include "light/sound_vision.h"
 #include "light/spectrum_panel.h"
 #include "logic/ear.h"
+#include "logic/inspection.h"
 #include "map/hall.h"
 #include "map/machine.h"
 #include "map/machinery.h"
@@ -14,6 +15,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
+#include <string>
 #include <vector>
 
 enum class ViewMode { FirstPerson, ThirdPerson };
@@ -135,7 +137,7 @@ static void draw_info(const ViewState &view, const Drone &drone, bool sound_leve
     DrawText(TextFormat("Pos: (%.2f, %.2f, %.2f)", p.x, p.y, p.z), 320, 30, 10, BLACK);
 }
 
-enum class Phase { Flying, LevelComplete, AllDone };
+enum class Phase { Intro, Flying, LevelComplete, AllDone };
 
 struct LevelResult {
     int level;
@@ -147,7 +149,9 @@ struct Run {
     int level = 0;
     Phase phase = Phase::Flying;
     FinishDef finish = {};
+    Objective objective = Objective::None;
     Route route;
+    Inspection inspection;
 
     float timer = 0.0f;        
     bool timer_running = false; 
@@ -155,13 +159,16 @@ struct Run {
 
     float crash_flash = 0.0f;  
     float phase_timer = 0.0f;  
+    float locked_flash = 0.0f; 
+    std::string pilot;
 
     std::vector<LevelResult> results;
+    std::vector<Diagnosis> diagnoses; 
 };
 
 static const char *RESULTS_FILE = "results.txt";
 
-static void save_result(const LevelResult &r) {
+static void save_result(const LevelResult &r, const std::string &pilot) {
     std::ofstream out(RESULTS_FILE, std::ios::app);
     if (!out) {
         return;
@@ -169,8 +176,24 @@ static void save_result(const LevelResult &r) {
     char stamp[32];
     const std::time_t now = std::time(nullptr);
     std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
-    out << stamp << "  level " << r.level << "  time " << TextFormat("%.2f", r.time)
+    out << stamp << "  pilot " << pilot << "  level " << r.level + 1 << "  time " << TextFormat("%.2f", r.time)
         << " s  attempts " << r.attempts << "\n";
+}
+
+static void save_diagnoses(const std::vector<Diagnosis> &diag, const std::string &pilot) {
+    std::ofstream out(RESULTS_FILE, std::ios::app);
+    if (!out) {
+        return;
+    }
+    int correct = 0;
+    for (const Diagnosis &d : diag) {
+        correct += d.correct() ? 1 : 0;
+        out << "    pilot " << pilot << "  machine " << d.id << " (" << machine_type_name(d.type) << ")"
+            << "  verdict " << (d.said_fault ? "FAULT" : "NORMAL")
+            << "  actual " << machine_state_name(d.truth)
+            << "  " << (d.correct() ? "correct" : "WRONG") << "\n";
+    }
+    out << "    pilot " << pilot << "  diagnosis " << correct << " / " << diag.size() << " correct\n";
 }
 
 static void restart_attempt(Run &run, Drone &drone, VirtualStick &stick, ViewState &view) {
@@ -181,6 +204,7 @@ static void restart_attempt(Run &run, Drone &drone, VirtualStick &stick, ViewSta
     run.timer = 0.0f;
     run.timer_running = false;
     run.route.reset(Machinery::route(run.level), run.finish.center);
+    run.inspection.reset(run.objective == Objective::Inspect ? Machinery::machines(run.level) : std::vector<Machine> {});
 }
 
 struct SoundWorld {
@@ -193,6 +217,20 @@ struct SoundWorld {
     float time = 0.0f;
 };
 
+static bool finish_open(const Run &run, const SoundWorld &sound) {
+    switch (run.objective) {
+    case Objective::Gates:
+        return run.route.enough();
+    case Objective::Explore:
+        return sound.vision.revealed_share() >= Machinery::EXPLORE_TARGET;
+    case Objective::Inspect:
+        return run.inspection.all_logged();
+    case Objective::None:
+        break;
+    }
+    return true;
+}
+
 static void load_level(Run &run, int level, Hall &hall, Drone &drone, VirtualStick &stick, ViewState &view,
                        SoundWorld &sound) {
     run.level = level;
@@ -200,6 +238,7 @@ static void load_level(Run &run, int level, Hall &hall, Drone &drone, VirtualSti
     run.attempts = 1;
     run.crash_flash = 0.0f;
     run.finish = Machinery::finish(level);
+    run.objective = Machinery::objective(level);
 
     hall = Hall(160.0f, 60.0f, 12.0f);
     Machinery::load(hall, level);
@@ -217,16 +256,16 @@ static void load_level(Run &run, int level, Hall &hall, Drone &drone, VirtualSti
     }
 }
 
-static void draw_finish(const FinishDef &f) {
-    DrawCubeV(f.center, f.size, Fade(GREEN, 0.25f));
-    DrawCubeWiresV(f.center, f.size, LIME);
+static void draw_finish(const FinishDef &f, bool open) {
+    DrawCubeV(f.center, f.size, Fade(open ? GREEN : RED, 0.25f));
+    DrawCubeWiresV(f.center, f.size, open ? LIME : MAROON);
 }
 
-static void draw_finish_beacon(const FinishDef &f, float time) {
+static void draw_finish_beacon(const FinishDef &f, float time, bool open) {
     const float k = 0.55f + 0.45f * sinf(time * 4.0f);
-    DrawCubeWiresV(f.center, f.size, Fade(LIME, k));
+    DrawCubeWiresV(f.center, f.size, Fade(open ? LIME : RED, k));
     const Vector3 inner = { f.size.x * 0.6f, f.size.y * 0.6f, f.size.z * 0.6f };
-    DrawCubeWiresV(f.center, inner, Fade(GREEN, 1.0f - k));
+    DrawCubeWiresV(f.center, inner, Fade(open ? GREEN : MAROON, 1.0f - k));
 }
 
 static void draw_sound_hud(const SoundWorld &sound, int screen_w, int screen_h) {
@@ -254,20 +293,55 @@ static void draw_centered(const char *text, int y, int size, Color color, int sc
     DrawText(text, (screen_w - MeasureText(text, size)) / 2, y, size, color);
 }
 
-static void draw_run_hud(const Run &run, int screen_w, int screen_h) {
-    const char *status = TextFormat("LEVEL %d / %d    TIME %.2f s    ATTEMPT %d",
+static void draw_run_hud(const Run &run, const SoundWorld &sound, int screen_w, int screen_h) {
+    const Color info = { 80, 230, 255, 255 };
+    const int obj_y = run.timer_running ? 50 : 80;
+    const bool open = finish_open(run, sound);
+    const char *status = TextFormat("PILOT %s    LEVEL %d / %d    TIME %.2f s    ATTEMPT %d", run.pilot.c_str(),
                                     run.level + 1, Machinery::SCENARIO_COUNT, run.timer, run.attempts);
     draw_centered(status, 15, 24, RAYWHITE, screen_w);
 
-    if (!run.route.empty()) {
-        const bool all = run.route.passed() >= run.route.total();
-        draw_centered(all ? "GATES DONE - head to the green zone"
-                          : TextFormat("GATES %d / %d - follow the arrows", run.route.passed(), run.route.total()),
-                      run.timer_running ? 50 : 80, 20, all ? LIME : Color { 80, 230, 255, 255 }, screen_w);
+    const char *objective = nullptr;
+    const char *locked = nullptr;
+    switch (run.objective) {
+    case Objective::Gates: {
+        const Route &r = run.route;
+        objective = open
+            ? TextFormat("CHECKPOINTS %d / %d - finish is open (more gates = better run)", r.passed(), r.total())
+            : TextFormat("CHECKPOINTS %d / %d - need %d to open the finish", r.passed(), r.total(), r.required());
+        locked = TextFormat("FINISH CLOSED - collect %d more checkpoints", r.required() - r.passed());
+        break;
+    }
+    case Objective::Explore: {
+        const float share = 100.0f * sound.vision.revealed_share();
+        const float target = 100.0f * Machinery::EXPLORE_TARGET;
+        objective = open ? TextFormat("ECHO MAP %.0f%% - hall explored, finish is open", share)
+                         : TextFormat("ECHO MAP %.0f%% / %.0f%% - ping (SPACE) all over the hall to open the finish", share, target);
+        locked = TextFormat("FINISH CLOSED - echo map %.0f%%, need %.0f%%", share, target);
+        break;
+    }
+    case Objective::Inspect: {
+        const Inspection &in = run.inspection;
+        objective = open ? TextFormat("MACHINES LOGGED %d / %d - all done, finish is open", in.logged(), in.total())
+                         : TextFormat("MACHINES LOGGED %d / %d - hover next to each one, hold E, compare with the instruction",
+                                      in.logged(), in.total());
+        locked = TextFormat("FINISH CLOSED - %d machines not logged yet", in.total() - in.logged());
+        break;
+    }
+    case Objective::None:
+        break;
+    }
+    if (objective != nullptr && run.phase == Phase::Flying) {
+        draw_centered(objective, obj_y, 20, open ? LIME : info, screen_w);
+    }
+    if (locked != nullptr && run.locked_flash > 0.0f) {
+        draw_centered(locked, screen_h / 2 - 140, 36, Fade(ORANGE, fminf(run.locked_flash * 2.0f, 1.0f)), screen_w);
     }
 
     if (run.phase == Phase::Flying && !run.timer_running) {
-        draw_centered("Press W to start - fly into the green zone", 50, 20, LIME, screen_w);
+        draw_centered(open ? "Press W to start - fly into the green zone"
+                           : "Press W to start - complete the task, then fly into the finish zone",
+                      50, 20, LIME, screen_w);
     }
 
     if (run.crash_flash > 0.0f) {
@@ -285,7 +359,8 @@ static void draw_run_hud(const Run &run, int screen_w, int screen_h) {
 
     if (run.phase == Phase::AllDone) {
         const int rows = static_cast<int>(run.results.size());
-        const int box_h = 140 + rows * 32;
+        const int diag_rows = run.diagnoses.empty() ? 0 : static_cast<int>(run.diagnoses.size()) + 2;
+        const int box_h = 140 + rows * 32 + diag_rows * 26;
         const int top = (screen_h - box_h) / 2;
         DrawRectangle(0, top, screen_w, box_h, Fade(BLACK, 0.8f));
         draw_centered("ALL LEVELS COMPLETE", top + 15, 40, LIME, screen_w);
@@ -297,9 +372,77 @@ static void draw_run_hud(const Run &run, int screen_w, int screen_h) {
             draw_centered(TextFormat("Level %d:  %6.2f s   (attempts: %d)", r.level + 1, r.time, r.attempts),
                           top + 70 + i * 32, 24, RAYWHITE, screen_w);
         }
-        draw_centered(TextFormat("Total: %.2f s   -   saved to %s   -   Enter: play again", total, RESULTS_FILE),
-                      top + 80 + rows * 32, 20, YELLOW, screen_w);
+        int y = top + 70 + rows * 32;
+        if (!run.diagnoses.empty()) {
+            int correct = 0;
+            for (const Diagnosis &d : run.diagnoses) {
+                correct += d.correct() ? 1 : 0;
+            }
+            draw_centered(TextFormat("MACHINE INSPECTION: %d / %d correct", correct, static_cast<int>(run.diagnoses.size())),
+                          y + 6, 24, Color { 80, 230, 255, 255 }, screen_w);
+            y += 40;
+            for (const Diagnosis &d : run.diagnoses) {
+                const char *line = TextFormat("%s  %-13s  your verdict: %-6s   actual: %-15s  %s", d.id.c_str(),
+                                              machine_type_name(d.type), d.said_fault ? "FAULT" : "NORMAL",
+                                              machine_state_name(d.truth), d.correct() ? "OK" : "WRONG");
+                draw_centered(line, y, 20, d.correct() ? Color { 90, 220, 120, 255 } : Color { 255, 90, 110, 255 }, screen_w);
+                y += 26;
+            }
+        }
+        draw_centered(TextFormat("Total: %.2f s   -   saved to %s   -   Enter: play again   N: new pilot", total, RESULTS_FILE),
+                      y + 10, 20, YELLOW, screen_w);
     }
+}
+
+static constexpr size_t MAX_PILOT_NAME = 24;
+
+static void draw_intro(const Run &run, float time, int screen_w, int screen_h) {
+    DrawRectangle(0, 0, screen_w, screen_h, Fade(BLACK, 0.82f));
+
+    const int w = 900;
+    const int h = 620;
+    const int x = (screen_w - w) / 2;
+    const int y = (screen_h - h) / 2;
+    const Color accent = { 80, 230, 255, 255 };
+    DrawRectangle(x, y, w, h, Color { 14, 18, 30, 245 });
+    DrawRectangleLines(x, y, w, h, Fade(accent, 0.7f));
+
+    draw_centered("DRONES", y + 30, 60, accent, screen_w);
+    draw_centered("indoor drone flight trainer - fly a factory hall by sight, then by sound", y + 100, 20, RAYWHITE, screen_w);
+
+    const char *lines[] = {
+        "Levels 1-3   learn to fly: slalom between columns on both sides of the hall.",
+        "             Fly through the checkpoint gates - at least half of them open the finish.",
+        "Level 4      echo navigation: the hall is dark, SPACE sends a ping that reveals walls.",
+        "             Explore the hall - 95% of the echo map opens the finish.",
+        "Level 5      inspection: hover next to each machine, hold E to record its sound,",
+        "             compare it with the instruction and log NORMAL or FAULT.",
+        "Level 6      free flight in the dark.",
+        "",
+        "Controls:    mouse - stick,  W / S - speed,  G - camera,  R - restart level.",
+        "Results (time and attempts per level) are saved to results.txt under your name.",
+    };
+    int ly = y + 150;
+    for (const char *l : lines) {
+        DrawText(l, x + 50, ly, 18, LIGHTGRAY);
+        ly += 26;
+    }
+
+    const int by = y + h - 140;
+    DrawText("Pilot name:", x + 50, by, 22, accent);
+    const int bx = x + 200;
+    const int bw = w - 250;
+    DrawRectangle(bx, by - 8, bw, 40, Color { 30, 36, 56, 255 });
+    DrawRectangleLines(bx, by - 8, bw, 40, accent);
+    DrawText(run.pilot.c_str(), bx + 12, by, 24, RAYWHITE);
+    if (fmodf(time, 1.0f) < 0.5f) {
+        const int cx = bx + 14 + MeasureText(run.pilot.c_str(), 24);
+        DrawRectangle(cx, by, 3, 24, RAYWHITE);
+    }
+
+    const bool ready = run.pilot.find_first_not_of(' ') != std::string::npos;
+    draw_centered(ready ? "ENTER - start" : "type your name to start", y + h - 60, 24,
+                  ready ? LIME : GRAY, screen_w);
 }
 
 static int start_level(int argc, char **argv) {
@@ -336,6 +479,7 @@ int main(int argc, char **argv)
 
     Run run;
     load_level(run, start_level(argc, argv), hall, drone, stick, view, sound);
+    run.phase = Phase::Intro;
 
     DisableCursor();
     SetTargetFPS(60);
@@ -345,21 +489,48 @@ int main(int argc, char **argv)
         const float dt = GetFrameTime();
         sound.time += dt;
 
-        if (IsKeyPressed(KEY_G)) {
+        const bool typing = run.phase == Phase::Intro;
+        if (!typing && IsKeyPressed(KEY_G)) {
             view.mode = (view.mode == ViewMode::FirstPerson) ? ViewMode::ThirdPerson : ViewMode::FirstPerson;
             view.snap = true;
         }
-        if (IsKeyPressed(KEY_V)) {
+        if (!typing && IsKeyPressed(KEY_V)) {
             sound.organiser_view = !sound.organiser_view;
         }
 
         run.crash_flash = fmaxf(run.crash_flash - dt, 0.0f);
+        run.locked_flash = fmaxf(run.locked_flash - dt, 0.0f);
 
         switch (run.phase) {
+        case Phase::Intro: {
+            for (int c = GetCharPressed(); c > 0; c = GetCharPressed()) {
+                if (c >= 32 && c <= 126 && run.pilot.size() < MAX_PILOT_NAME) {
+                    run.pilot.push_back(static_cast<char>(c));
+                }
+            }
+            if ((IsKeyPressed(KEY_BACKSPACE) || IsKeyPressedRepeat(KEY_BACKSPACE)) && !run.pilot.empty()) {
+                run.pilot.pop_back();
+            }
+            if (IsKeyPressed(KEY_ENTER) && run.pilot.find_first_not_of(' ') != std::string::npos) {
+                run.pilot.erase(run.pilot.find_last_not_of(' ') + 1);
+                run.pilot.erase(0, run.pilot.find_first_not_of(' '));
+                restart_attempt(run, drone, stick, view);
+                run.phase = Phase::Flying;
+            }
+            break;
+        }
         case Phase::Flying: {
             if (IsKeyPressed(KEY_R)) {
                 run.attempts++;
                 restart_attempt(run, drone, stick, view);
+                break;
+            }
+
+            if (run.inspection.modal()) {
+                run.inspection.update(dt, sound.machines, hall, sound.ear, drone);
+                if (run.timer_running) {
+                    run.timer += dt;
+                }
                 break;
             }
 
@@ -371,6 +542,7 @@ int main(int argc, char **argv)
 
             drone.update(input, dt, hall);
             run.route.update(drone);
+            run.inspection.update(dt, sound.machines, hall, sound.ear, drone);
 
             if (sound.active && IsKeyPressed(KEY_SPACE)) {
                 sound.vision.ping(drone.position(), sound.time, hall);
@@ -388,9 +560,17 @@ int main(int argc, char **argv)
                 run.crash_flash = 1.5f;
                 restart_attempt(run, drone, stick, view);
             } else if (CheckCollisionBoxes(drone.bounds(), run.finish.box())) {
+                if (!finish_open(run, sound)) {
+                    run.locked_flash = 0.5f;
+                    break;
+                }
                 const LevelResult r = { run.level, run.timer, run.attempts };
                 run.results.push_back(r);
-                save_result(r);
+                save_result(r, run.pilot);
+                if (run.objective == Objective::Inspect) {
+                    run.diagnoses = run.inspection.diagnoses();
+                    save_diagnoses(run.diagnoses, run.pilot);
+                }
                 run.phase = Phase::LevelComplete;
                 run.phase_timer = 2.5f;
             }
@@ -409,7 +589,14 @@ int main(int argc, char **argv)
         case Phase::AllDone:
             if (IsKeyPressed(KEY_ENTER)) {
                 run.results.clear();
+                run.diagnoses.clear();
                 load_level(run, 0, hall, drone, stick, view, sound);
+            } else if (IsKeyPressed(KEY_N)) {
+                run.results.clear();
+                run.diagnoses.clear();
+                load_level(run, 0, hall, drone, stick, view, sound);
+                run.pilot.clear();
+                run.phase = Phase::Intro;
             }
             break;
         }
@@ -432,7 +619,7 @@ int main(int argc, char **argv)
                     if (view.mode == ViewMode::ThirdPerson) {
                         drone.draw();
                     }
-                    draw_finish_beacon(run.finish, sound.time);
+                    draw_finish_beacon(run.finish, sound.time, finish_open(run, sound));
                 EndMode3D();
             glow.end();
         }
@@ -452,7 +639,7 @@ int main(int argc, char **argv)
                         drone.draw();
                     }
                     run.route.draw(sound.time);
-                    draw_finish(run.finish);
+                    draw_finish(run.finish, finish_open(run, sound));
                 EndMode3D();
             }
 
@@ -465,7 +652,17 @@ int main(int argc, char **argv)
                     draw_centered("ORGANISER VIEW - not available to teams (V)", 80, 20, Fade(RED, 0.9f), screenWidth);
                 }
             }
-            draw_run_hud(run, screenWidth, screenHeight);
+            if (run.phase == Phase::Intro) {
+                draw_intro(run, sound.time, screenWidth, screenHeight);
+            } else {
+                if (run.phase == Phase::Flying) {
+                    run.inspection.draw_hud(sound.machines, camera, screenWidth, screenHeight);
+                }
+                draw_run_hud(run, sound, screenWidth, screenHeight);
+                if (run.phase == Phase::Flying) {
+                    run.inspection.draw_modal(sound.machines, screenWidth, screenHeight);
+                }
+            }
         EndDrawing();
     }
 
