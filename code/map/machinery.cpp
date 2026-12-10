@@ -117,6 +117,13 @@ const std::vector<MachineryDef> SCENARIOS[Machinery::SCENARIO_COUNT] = {
     }, // level 2
 
     {
+        { 10.0f, 0.0f, -11.5f, 1.0f, 17.0f, 12.0f, DANGER },
+        { 10.0f, 0.0f,  11.5f, 1.0f, 17.0f, 12.0f, DANGER },
+        { 10.0f, 0.0f,   0.0f, 1.0f,  6.0f,  3.0f, DANGER },
+        { 10.0f, 7.0f,   0.0f, 1.0f,  6.0f,  5.0f, DANGER },
+    }, // level 3 - acoustics intro: red wall, no machines
+
+    {
         { -80.0f + 10.0f / 2, 0.0f, -30.0f + 20.0f / 2, 10.0f, 20.0f, 7.0f, BOX },
 
         { -70.0f, 0.0f, 20.0f, 1.5f, 1.5f, 12.0f, STEEL },
@@ -152,14 +159,7 @@ const std::vector<MachineryDef> SCENARIOS[Machinery::SCENARIO_COUNT] = {
         {   0.0f, 0.0f, -17.5f, 1.5f, 25.0f, 12.0f, STEEL },
         {   0.0f, 0.0f,  17.5f, 1.5f, 25.0f, 12.0f, STEEL },
         {   0.0f, 8.0f,   0.0f, 1.5f,  10.0f, 10.0f, STEEL },
-    }, // level 3 - level 2 + machines (MACHINES[3])
-
-    {
-        { 10.0f, 0.0f, -11.5f, 1.0f, 17.0f, 12.0f, DANGER },
-        { 10.0f, 0.0f,  11.5f, 1.0f, 17.0f, 12.0f, DANGER },
-        { 10.0f, 0.0f,   0.0f, 1.0f,  6.0f,  3.0f, DANGER },
-        { 10.0f, 7.0f,   0.0f, 1.0f,  6.0f,  5.0f, DANGER },
-    }, // level 4
+    }, // level 4 - level 2 + machines (MACHINES[4])
 
     {
         {   0.0f, 8.0f,  -8.0f, 60.0f, 1.0f, 1.0f, STEEL },
@@ -178,8 +178,8 @@ const FinishDef FINISHES[Machinery::SCENARIO_COUNT] = {
     { { 75.0f, 3.0f, 0.0f }, { 4.0f, 6.0f, 16.0f } }, // level 0 - конец зала
     { { 75.0f, 3.0f, 0.0f }, { 4.0f, 6.0f, 16.0f } }, // level 1
     { { 75.0f, 3.0f, 0.0f }, { 4.0f, 6.0f, 16.0f } }, // level 2 - через проём в стене x = 0
-    { { 75.0f, 3.0f, 0.0f }, { 4.0f, 6.0f, 16.0f } }, // level 3 - как level 2, но в темноте
-    { { 30.0f, 5.0f, 0.0f }, { 4.0f, 6.0f, 12.0f } }, // level 4 - за красной стеной
+    { { 30.0f, 5.0f, 0.0f }, { 4.0f, 6.0f, 12.0f } }, // level 3 - знакомство с акустикой, за красной стеной
+    { { 75.0f, 3.0f, 0.0f }, { 4.0f, 6.0f, 16.0f } }, // level 4 - как level 2, но в темноте и с машинами
     { { 35.0f, 3.0f, 0.0f }, { 4.0f, 6.0f, 12.0f } }, // level 5
 };
 
@@ -187,6 +187,7 @@ const std::vector<MachineDef> MACHINES[Machinery::SCENARIO_COUNT] = {
     {}, // level 0
     {}, // level 1
     {}, // level 2
+    {}, // level 3
     {
         { "M1", MachineType::Motor,       { -52.0f, 0.0f, -12.0f },  0.0f, 83.0f, MachineState::BearingDefect, Severity::Medium },
         { "M2", MachineType::Pump,        { -36.0f, 0.0f,   9.0f }, 90.0f, 86.0f, MachineState::Cavitation,    Severity::Strong },
@@ -194,9 +195,50 @@ const std::vector<MachineDef> MACHINES[Machinery::SCENARIO_COUNT] = {
         { "M4", MachineType::Compressor,  {  16.0f, 0.0f, -11.0f },  0.0f, 92.0f, MachineState::Normal,        Severity::Medium },
         { "M5", MachineType::Conveyor,    {  40.0f, 0.0f,   7.0f },  0.0f, 78.0f, MachineState::Normal,        Severity::Medium },
         { "M6", MachineType::AirReceiver, {  60.0f, 0.0f, -10.0f },  0.0f, 74.0f, MachineState::AirLeak,       Severity::Medium },
-    }, // level 3
-    {}, // level 4
+    }, // level 4
     {}, // level 5
+};
+
+const std::vector<GateDef> ROUTES[Machinery::SCENARIO_COUNT] = {
+    {
+        { { -45.0f, 3.0f, -25.0f }, 3.5f },
+        { { -25.0f, 3.0f, -15.0f }, 3.5f },
+        { {  -5.0f, 3.0f, -25.0f }, 3.5f },
+        { {  15.0f, 3.0f, -15.0f }, 3.5f },
+        { {  35.0f, 3.0f, -25.0f }, 3.5f },
+        { {  55.0f, 3.0f, -15.0f }, 3.5f },
+    },
+    {
+        { { -50.0f, 3.0f, -24.0f }, 3.0f },
+        { { -40.0f, 3.0f, -16.0f }, 3.0f },
+        { { -30.0f, 3.0f, -24.0f }, 3.0f },
+        { { -20.0f, 3.0f, -16.0f }, 3.0f },
+        { { -10.0f, 3.0f, -24.0f }, 3.0f },
+        { {   0.0f, 3.0f, -16.0f }, 3.0f },
+        { {  10.0f, 3.0f, -24.0f }, 3.0f },
+        { {  20.0f, 3.0f, -16.0f }, 3.0f },
+        { {  30.0f, 3.0f, -24.0f }, 3.0f },
+        { {  40.0f, 3.0f, -16.0f }, 3.0f },
+        { {  50.0f, 3.0f, -24.0f }, 3.0f },
+        { {  60.0f, 3.0f, -16.0f }, 3.0f },
+    },
+    {
+        { { -50.0f, 2.5f, -24.0f }, 3.0f },
+        { { -40.0f, 5.0f, -16.0f }, 3.0f },
+        { { -30.0f, 2.5f, -24.0f }, 3.0f },
+        { { -20.0f, 5.0f, -16.0f }, 3.0f },
+        { {  -9.0f, 4.0f,  -6.0f }, 3.0f },
+        { {   0.0f, 4.0f,   0.0f }, 3.0f }, 
+        { {   9.0f, 4.0f,  -6.0f }, 3.0f },
+        { {  20.0f, 2.5f, -16.0f }, 3.0f },
+        { {  30.0f, 5.0f, -24.0f }, 3.0f },
+        { {  40.0f, 2.5f, -16.0f }, 3.0f },
+        { {  50.0f, 5.0f, -24.0f }, 3.0f },
+        { {  60.0f, 3.0f, -16.0f }, 3.0f },
+    },
+    {}, 
+    {}, 
+    {}, 
 };
 
 BoundingBox to_box(const MachineryDef &d) {
@@ -222,7 +264,8 @@ void Machinery::load(Hall &hall, int index) {
     }
 
     const SpawnDef &s = START_SPAWN;
-    hall.add_pad({ s.position.x, 0.0f, s.position.z }, s.pad_size, YELLOW);
+    const Color pad = sound_vision(index) ? Color { 90, 220, 255, 255 } : YELLOW;
+    hall.add_pad({ s.position.x, 0.0f, s.position.z }, s.pad_size, pad);
 }
 
 SpawnDef Machinery::spawn(int /*index*/) {
@@ -249,4 +292,11 @@ FinishDef Machinery::finish(int index) {
         return DEFAULT_FINISH;
     }
     return FINISHES[index];
+}
+
+std::vector<GateDef> Machinery::route(int index) {
+    if (index < 0 || index >= SCENARIO_COUNT) {
+        return {};
+    }
+    return ROUTES[index];
 }
