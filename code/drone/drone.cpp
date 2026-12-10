@@ -45,6 +45,26 @@ void Drone::update(const DroneInput &input, float dt, const Hall &hall) {
     move(Vector3Scale(forward(), speed_ * dt), hall);
 }
 
+bool Drone::land_step(Vector3 target, float dt) {
+    speed_ = 0.0f;
+    collided_ = false;
+
+    pitch_ = Lerp(pitch_, 0.0f, fminf(4.0f * dt, 1.0f));
+    const Quaternion q_yaw = QuaternionFromAxisAngle({ 0.0f, 1.0f, 0.0f }, yaw_);
+    const Quaternion q_pitch = QuaternionFromAxisAngle({ 1.0f, 0.0f, 0.0f }, pitch_);
+    rotation_ = QuaternionNormalize(QuaternionMultiply(q_yaw, q_pitch));
+
+    const float k = fminf(3.0f * dt, 1.0f);
+    position_.x = Lerp(position_.x, target.x, k);
+    position_.z = Lerp(position_.z, target.z, k);
+
+    const float height = position_.y - target.y;
+    const float vy = Clamp(height * 0.9f, 0.35f, 2.5f);
+    position_.y = fmaxf(position_.y - vy * dt, target.y);
+
+    return position_.y <= target.y + 1e-3f;
+}
+
 void Drone::move(Vector3 delta, const Hall &hall) {
     Vector3 next = position_;
     bool blocked = false;
