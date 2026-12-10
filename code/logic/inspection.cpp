@@ -13,6 +13,7 @@ using namespace acoustics;
 namespace {
 
 constexpr float CHART_DB = 45.0f;
+constexpr float SCATTER_DB = 2.0f; 
 
 const Color ACCENT = { 80, 230, 255, 255 };
 const Color OK_COLOR = { 90, 220, 120, 255 };
@@ -57,7 +58,30 @@ void draw_wrapped(const char *text, int x, int y, int w, int size, Color c) {
     }
 }
 
-} 
+template <typename Bins>
+void reference_at(const std::vector<Machine> &machines, int target, const Hall &hall, const Drone &drone, Bins &out) {
+    std::vector<Machine> healthy = machines;
+    MachineDef def = machines[target].def();
+    def.state = MachineState::Normal;
+    healthy[target] = Machine(def);
+    Ear ref;
+    ref.update(healthy, hall, drone.position(), drone.current_speed() / drone.max_speed);
+    for (int b = 0; b < Ear::BINS; ++b) {
+        out[b] = fmaxf(ref.heard()[b] - ref.noise()[b], 0.0f);
+    }
+}
+
+template <typename Bins>
+float excess_db(const Bins &measured, const Bins &reference) {
+    float sum = 0.0f;
+    for (int b = 0; b < Ear::BINS; ++b) {
+        const float e = fmaxf(measured[b] - reference[b] - SCATTER_DB, 0.0f);
+        sum += e * e;
+    }
+    return sqrtf(sum / Ear::BINS);
+}
+
+}
 
 const char *machine_instruction(MachineType t) {
     switch (t) {
@@ -84,17 +108,48 @@ const char *machine_instruction(MachineType t) {
     return "";
 }
 
-void Inspection::reset(const std::vector<Machine> &machines) {
+const char *probe_name(int k) {
+    static const char *names[Inspection::PROBES] = { "north", "south", "west", "east", "top" };
+    return k >= 0 && k < Inspection::PROBES ? names[k] : "?";
+}
+
+void Inspection::reset(const std::vector<Machine> &machines, int level, bool multipoint) {
     diag_.clear();
+    probes_.clear();
+    multipoint_ = multipoint && !machines.empty();
     for (const Machine &m : machines) {
         Diagnosis d;
         d.id = m.def().id;
         d.type = m.def().type;
         d.truth = m.def().state;
+        d.level = level;
+        d.points = multipoint_ ? PROBES : 1;
         diag_.push_back(d);
+
+        if (!multipoint_) {
+            continue;
+        }
+        
+        BoundingBox u = { { 1e9f, 1e9f, 1e9f }, { -1e9f, -1e9f, -1e9f } };
+        for (const BoundingBox &b : m.colliders()) {
+            u.min = Vector3Min(u.min, b.min);
+            u.max = Vector3Max(u.max, b.max);
+        }
+        const Vector3 c = Vector3Scale(Vector3Add(u.min, u.max), 0.5f);
+        const float y = Clamp(m.emitter().y, 1.2f, u.max.y);
+        const float s = PROBE_STANDOFF;
+        ProbeSet set;
+        set[0].pos = { c.x, y, u.min.z - s };
+        set[1].pos = { c.x, y, u.max.z + s };
+        set[2].pos = { u.min.x - s, y, c.z };
+        set[3].pos = { u.max.x + s, y, c.z };
+        set[4].pos = { c.x, u.max.y + s, c.z };
+        probes_.push_back(set);
     }
     modal_ = -1;
     target_ = -1;
+    probe_ = -1;
+    near_ = -1;
     clear_recording();
 }
 
@@ -112,6 +167,25 @@ int Inspection::logged() const {
     return n;
 }
 
+int Inspection::probes_done(int machine) const {
+    if (machine < 0 || machine >= static_cast<int>(probes_.size())) {
+        return 0;
+    }
+    int n = 0;
+    for (const Probe &p : probes_[machine]) {
+        n += p.done ? 1 : 0;
+    }
+    return n;
+}
+
+void Inspection::take_measurement(Bins &out) {
+    ++takes_;
+    for (int b = 0; b < Ear::BINS; ++b) {
+        const float scatter = 3.0f * (hash01(static_cast<uint32_t>(b), takes_ * 131u + 7u) - 0.5f);
+        out[b] = fmaxf(acc_[b] / frames_ + scatter, 0.0f);
+    }
+}
+
 void Inspection::update(float dt, const std::vector<Machine> &machines, const Hall &hall, const Ear &ear,
                         const Drone &drone) {
     if (diag_.empty() || machines.size() != diag_.size()) {
@@ -120,20 +194,37 @@ void Inspection::update(float dt, const std::vector<Machine> &machines, const Ha
 
     if (modal_ >= 0) {
         Diagnosis &d = diag_[modal_];
-        if (IsKeyPressed(KEY_ONE) || IsKeyPressed(KEY_KP_1)) {
+        if (IsKeyPressed(KEY_ONE) || IsKeyPressed(KEY_KP_1) || IsKeyPressed(KEY_TWO) || IsKeyPressed(KEY_KP_2)) {
             d.logged = true;
-            d.said_fault = false;
-            modal_ = -1;
-        } else if (IsKeyPressed(KEY_TWO) || IsKeyPressed(KEY_KP_2)) {
-            d.logged = true;
-            d.said_fault = true;
+            d.said_fault = IsKeyPressed(KEY_TWO) || IsKeyPressed(KEY_KP_2);
+            if (multipoint_) {
+                float sum = 0.0f;
+                for (float v : modal_dev_) {
+                    sum += v;
+                }
+                d.mean_dev = sum / PROBES;
+            }
             modal_ = -1;
         } else if (IsKeyPressed(KEY_BACKSPACE)) {
+            if (multipoint_) {
+                for (Probe &p : probes_[modal_]) {
+                    p.done = false; 
+                }
+            }
             modal_ = -1;
         }
         return;
     }
 
+    if (multipoint_) {
+        update_multi(dt, machines, hall, ear, drone);
+    } else {
+        update_single(dt, machines, hall, ear, drone);
+    }
+}
+
+void Inspection::update_single(float dt, const std::vector<Machine> &machines, const Hall &hall, const Ear &ear,
+                               const Drone &drone) {
     const Vector3 pos = drone.position();
     int best = -1;
     float best_d = READ_RANGE;
@@ -170,25 +261,118 @@ void Inspection::update(float dt, const std::vector<Machine> &machines, const Ha
         return;
     }
 
-    ++takes_;
-    for (int b = 0; b < Ear::BINS; ++b) {
-        const float scatter = 3.0f * (hash01(static_cast<uint32_t>(b), takes_ * 131u + 7u) - 0.5f);
-        measured_[b] = fmaxf(acc_[b] / frames_ + scatter, 0.0f);
-    }
-
-    std::vector<Machine> healthy = machines;
-    MachineDef def = machines[target_].def();
-    def.state = MachineState::Normal;
-    healthy[target_] = Machine(def);
-    Ear ref;
-    ref.update(healthy, hall, pos, drone.current_speed() / drone.max_speed);
-    for (int b = 0; b < Ear::BINS; ++b) {
-        reference_[b] = fmaxf(ref.heard()[b] - ref.noise()[b], 0.0f);
-    }
+    take_measurement(measured_);
+    reference_at(machines, target_, hall, drone, reference_);
 
     modal_ = target_;
     modal_d_ = target_d_;
     clear_recording();
+}
+
+void Inspection::update_multi(float dt, const std::vector<Machine> &machines, const Hall &hall, const Ear &ear,
+                              const Drone &drone) {
+    const Vector3 pos = drone.position();
+
+    int best_m = -1;
+    int best_p = -1;
+    float best_d = PROBE_RANGE;
+    near_ = -1;
+    float near_d = 2.0f * READ_RANGE;
+    for (size_t i = 0; i < machines.size(); ++i) {
+        if (diag_[i].logged) {
+            continue;
+        }
+        const float dm = Vector3Distance(pos, machines[i].emitter());
+        if (dm < near_d) {
+            near_d = dm;
+            near_ = static_cast<int>(i);
+        }
+        for (int k = 0; k < PROBES; ++k) {
+            const Probe &p = probes_[i][k];
+            if (p.done) {
+                continue;
+            }
+            const float d = Vector3Distance(pos, p.pos);
+            if (d < best_d) {
+                best_d = d;
+                best_m = static_cast<int>(i);
+                best_p = k;
+            }
+        }
+    }
+    if (best_m != target_ || best_p != probe_) {
+        clear_recording();
+    }
+    target_ = best_m;
+    probe_ = best_p;
+    target_d_ = best_d;
+    too_fast_ = false;
+
+    if (target_ < 0 || !IsKeyDown(KEY_E)) {
+        clear_recording();
+        return;
+    }
+    if (drone.current_speed() > MAX_SPEED) {
+        too_fast_ = true;
+        clear_recording();
+        return;
+    }
+
+    for (int b = 0; b < Ear::BINS; ++b) {
+        acc_[b] += ear.heard()[b] - ear.noise()[b];
+    }
+    ++frames_;
+    progress_ += dt;
+    if (progress_ < PROBE_TIME || frames_ == 0) {
+        return;
+    }
+
+    Probe &p = probes_[target_][probe_];
+    take_measurement(p.measured);
+    reference_at(machines, target_, hall, drone, p.reference);
+    p.dev = excess_db(p.measured, p.reference);
+    p.done = true;
+    clear_recording();
+
+    if (probes_done(target_) < PROBES) {
+        return;
+    }
+
+    measured_.fill(0.0f);
+    reference_.fill(0.0f);
+    for (int k = 0; k < PROBES; ++k) {
+        const Probe &q = probes_[target_][k];
+        for (int b = 0; b < Ear::BINS; ++b) {
+            measured_[b] += q.measured[b] / PROBES;
+            reference_[b] += q.reference[b] / PROBES;
+        }
+        modal_dev_[k] = q.dev;
+    }
+    modal_ = target_;
+    modal_d_ = 0.0f;
+    probe_ = -1;
+}
+
+void Inspection::draw_points(float time) const {
+    if (!multipoint_) {
+        return;
+    }
+    for (size_t i = 0; i < probes_.size(); ++i) {
+        if (diag_[i].logged) {
+            continue;
+        }
+        for (int k = 0; k < PROBES; ++k) {
+            const Probe &p = probes_[i][k];
+            if (p.done) {
+                DrawSphereEx(p.pos, 0.22f, 6, 8, OK_COLOR);
+                continue;
+            }
+            const bool hot = static_cast<int>(i) == target_ && k == probe_;
+            const float pulse = 0.5f + 0.5f * sinf(time * (hot ? 9.0f : 3.0f) + k);
+            DrawSphereEx(p.pos, 0.12f, 6, 8, ACCENT);
+            DrawSphereWires(p.pos, hot ? 0.45f + 0.1f * pulse : 0.35f, 6, 8, Fade(ACCENT, hot ? 1.0f : 0.35f + 0.4f * pulse));
+        }
+    }
 }
 
 void Inspection::draw_hud(const std::vector<Machine> &machines, Camera camera, int screen_w, int screen_h) const {
@@ -206,16 +390,45 @@ void Inspection::draw_hud(const std::vector<Machine> &machines, Camera camera, i
         }
         const Vector2 s = GetWorldToScreen(p, camera);
         const Diagnosis &dg = diag_[i];
-        const char *tag = dg.logged ? TextFormat("%s  logged", dg.id.c_str()) : TextFormat("%s  ?", dg.id.c_str());
+        const char *tag = dg.logged ? TextFormat("%s  logged", dg.id.c_str())
+                        : multipoint_ ? TextFormat("%s  %d/%d", dg.id.c_str(), probes_done(static_cast<int>(i)), PROBES)
+                                      : TextFormat("%s  ?", dg.id.c_str());
         const int size = d < 15.0f ? 20 : 14;
         const int tw = MeasureText(tag, size);
         DrawRectangle(static_cast<int>(s.x) - tw / 2 - 6, static_cast<int>(s.y) - 4, tw + 12, size + 8, Fade(BLACK, 0.6f));
         DrawText(tag, static_cast<int>(s.x) - tw / 2, static_cast<int>(s.y), size, dg.logged ? OK_COLOR : ACCENT);
     }
 
-    if (target_ >= 0 && modal_ < 0) {
+    if (modal_ >= 0) {
+        return;
+    }
+    const int y = screen_h / 2 + 130;
+
+    if (multipoint_) {
+        if (target_ >= 0) {
+            const Diagnosis &d = diag_[target_];
+            const char *msg = too_fast_
+                ? TextFormat("%s (%s) - slow down below %.0f m/s to record", d.id.c_str(), machine_type_name(d.type), MAX_SPEED)
+                : TextFormat("%s (%s)  point %s  (%d/%d recorded)  -  hold E to record", d.id.c_str(),
+                             machine_type_name(d.type), probe_name(probe_), probes_done(target_), PROBES);
+            draw_centered(msg, y, 22, too_fast_ ? ORANGE : ACCENT, screen_w);
+            if (progress_ > 0.0f) {
+                const int w = 300;
+                const int x = (screen_w - w) / 2;
+                DrawRectangleLines(x, y + 32, w, 12, ACCENT);
+                DrawRectangle(x + 2, y + 34, static_cast<int>((w - 4) * fminf(progress_ / PROBE_TIME, 1.0f)), 8, ACCENT);
+            }
+        } else if (near_ >= 0) {
+            const Diagnosis &d = diag_[near_];
+            draw_centered(TextFormat("%s (%s)  -  fly into a measuring point: 4 sides + top  (%d/%d recorded)",
+                                     d.id.c_str(), machine_type_name(d.type), probes_done(near_), PROBES),
+                          y, 20, Fade(ACCENT, 0.75f), screen_w);
+        }
+        return;
+    }
+
+    if (target_ >= 0) {
         const Diagnosis &d = diag_[target_];
-        const int y = screen_h / 2 + 130;
         const char *msg = too_fast_
             ? TextFormat("%s (%s) - slow down below %.0f m/s to record", d.id.c_str(), machine_type_name(d.type), MAX_SPEED)
             : TextFormat("%s (%s)  %.1f m  -  hold E to record%s", d.id.c_str(), machine_type_name(d.type), target_d_,
@@ -237,15 +450,17 @@ void Inspection::draw_modal(const std::vector<Machine> &machines, int screen_w, 
     const Diagnosis &d = diag_[modal_];
 
     const int w = 1100;
-    const int h = 620;
+    const int h = multipoint_ ? 680 : 620;
     const int x = (screen_w - w) / 2;
     const int y = (screen_h - h) / 2;
     DrawRectangle(0, 0, screen_w, screen_h, Fade(BLACK, 0.55f));
     DrawRectangle(x, y, w, h, Color { 14, 18, 30, 248 });
     DrawRectangleLines(x, y, w, h, Fade(ACCENT, 0.7f));
 
-    DrawText(TextFormat("RECORDING  %s  -  %s  -  at %.1f m", d.id.c_str(), machine_type_name(d.type), modal_d_),
-             x + 30, y + 22, 26, ACCENT);
+    const char *title = multipoint_
+        ? TextFormat("AVERAGE OF %d POINTS  %s  -  %s", PROBES, d.id.c_str(), machine_type_name(d.type))
+        : TextFormat("RECORDING  %s  -  %s  -  at %.1f m", d.id.c_str(), machine_type_name(d.type), modal_d_);
+    DrawText(title, x + 30, y + 22, 26, ACCENT);
     DrawText("INSTRUCTION:", x + 30, y + 66, 18, LIGHTGRAY);
     draw_wrapped(machine_instruction(d.type), x + 170, y + 66, w - 210, 18, RAYWHITE);
 
@@ -287,11 +502,26 @@ void Inspection::draw_modal(const std::vector<Machine> &machines, int screen_w, 
         DrawLine(tx, cy + ch, tx, cy + ch + 4, GRAY);
         DrawText(labels[i], tx - MeasureText(labels[i], 10) / 2, cy + ch + 6, 10, GRAY);
     }
-    DrawText("bars: your recording      white line: what the instruction says it should sound like from here",
+    DrawText(multipoint_ ? "bars: average of your 5 recordings      white line: average of what the instruction says at those points"
+                         : "bars: your recording      white line: what the instruction says it should sound like from here",
              cx, cy + ch + 24, 16, LIGHTGRAY);
+
+    if (multipoint_) {
+        const int py = cy + ch + 56;
+        DrawText("excess over the instruction, dB:", cx, py, 18, LIGHTGRAY);
+        int px = cx + MeasureText("excess over the instruction, dB:", 18) + 24;
+        float sum = 0.0f;
+        for (int k = 0; k < PROBES; ++k) {
+            sum += modal_dev_[k];
+            const char *cell = TextFormat("%s %.1f", probe_name(k), modal_dev_[k]);
+            DrawText(cell, px, py, 18, RAYWHITE);
+            px += MeasureText(cell, 18) + 26;
+        }
+        DrawText(TextFormat("AVERAGE %.1f", sum / PROBES), px + 10, py - 2, 22, ACCENT);
+    }
 
     const int ky = y + h - 70;
     DrawText("[1]  matches the instruction - NORMAL", x + 60, ky, 22, OK_COLOR);
     DrawText("[2]  differs - FAULT", x + 560, ky, 22, FAULT_COLOR);
-    DrawText("[Backspace]  discard", x + 860, ky + 4, 16, GRAY);
+    DrawText(multipoint_ ? "[Backspace]  measure again" : "[Backspace]  discard", x + 860, ky + 4, 16, GRAY);
 }
