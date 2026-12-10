@@ -1,6 +1,9 @@
 #pragma once
 
 #include "map/hall.h"
+#include "map/machine.h"
+
+#include <vector>
 
 struct MachineryDef {
     float x, y, z;  
@@ -35,4 +38,8 @@ public:
     static SpawnDef spawn(int index);
 
     static FinishDef finish(int index);
+
+    static std::vector<Machine> machines(int index);
+
+    static bool sound_vision(int index);
 };
