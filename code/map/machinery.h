@@ -19,14 +19,17 @@ struct SpawnDef {
 };
 
 struct FinishDef {
-    Vector3 center;
-    Vector3 size;
+    Vector3 center;     
+    float size;         
+    float touchdown_y;  
 
-    BoundingBox box() const {
-        return {
-            { center.x - size.x / 2.0f, center.y - size.y / 2.0f, center.z - size.z / 2.0f },
-            { center.x + size.x / 2.0f, center.y + size.y / 2.0f, center.z + size.z / 2.0f },
-        };
+    bool over(Vector3 p) const {
+        return p.x >= center.x - size / 2.0f && p.x <= center.x + size / 2.0f &&
+               p.z >= center.z - size / 2.0f && p.z <= center.z + size / 2.0f;
+    }
+
+    Vector3 touchdown() const {
+        return { center.x, touchdown_y, center.z };
     }
 };
 
@@ -53,6 +56,8 @@ public:
     static bool sound_vision(int index);
 
     static Objective objective(int index);
+
+    static bool multipoint(int index);
 
     static std::vector<GateDef> route(int index);
 };
