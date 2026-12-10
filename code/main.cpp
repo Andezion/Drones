@@ -147,6 +147,7 @@ struct Run {
     int level = 0;
     Phase phase = Phase::Flying;
     FinishDef finish = {};
+    Route route;
 
     float timer = 0.0f;        
     bool timer_running = false; 
@@ -179,6 +180,7 @@ static void restart_attempt(Run &run, Drone &drone, VirtualStick &stick, ViewSta
     view.snap = true;
     run.timer = 0.0f;
     run.timer_running = false;
+    run.route.reset(Machinery::route(run.level), run.finish.center);
 }
 
 struct SoundWorld {
@@ -236,10 +238,12 @@ static void draw_sound_hud(const SoundWorld &sound, int screen_w, int screen_h) 
     DrawText(range, screen_w - 260, screen_h - 300, 20, close ? RED : SKYBLUE);
 
     const float ready = sound.vision.ping_ready(sound.time);
-    DrawRectangleLines(screen_w - 260, screen_h - 272, 160, 10, Fade(GOLD, 0.7f));
-    DrawRectangle(screen_w - 259, screen_h - 271, static_cast<int>(158 * ready), 8, ready >= 1.0f ? GOLD : Fade(GOLD, 0.4f));
-    DrawText("PING", screen_w - 92, screen_h - 274, 10, GOLD);
-    DrawText(TextFormat("echo map: %.0f%%", 100.0f * sound.vision.revealed_share()), screen_w - 260, screen_h - 256, 10, GOLD);
+    const Color ping_c = { 120, 235, 255, 255 };
+    const Color map_c = { 150, 130, 255, 255 };
+    DrawRectangleLines(screen_w - 260, screen_h - 272, 160, 10, Fade(ping_c, 0.7f));
+    DrawRectangle(screen_w - 259, screen_h - 271, static_cast<int>(158 * ready), 8, ready >= 1.0f ? ping_c : Fade(ping_c, 0.4f));
+    DrawText("PING", screen_w - 92, screen_h - 274, 10, ping_c);
+    DrawText(TextFormat("echo map: %.0f%%", 100.0f * sound.vision.revealed_share()), screen_w - 260, screen_h - 256, 10, map_c);
 
     if (sound.ear.residual_db() > 70.0f) {
         DrawText("Too loud - slow down to hear the hall", screen_w / 2 - 170, 80, 20, Fade(ORANGE, 0.9f));
@@ -254,6 +258,13 @@ static void draw_run_hud(const Run &run, int screen_w, int screen_h) {
     const char *status = TextFormat("LEVEL %d / %d    TIME %.2f s    ATTEMPT %d",
                                     run.level + 1, Machinery::SCENARIO_COUNT, run.timer, run.attempts);
     draw_centered(status, 15, 24, RAYWHITE, screen_w);
+
+    if (!run.route.empty()) {
+        const bool all = run.route.passed() >= run.route.total();
+        draw_centered(all ? "GATES DONE - head to the green zone"
+                          : TextFormat("GATES %d / %d - follow the arrows", run.route.passed(), run.route.total()),
+                      run.timer_running ? 50 : 80, 20, all ? LIME : Color { 80, 230, 255, 255 }, screen_w);
+    }
 
     if (run.phase == Phase::Flying && !run.timer_running) {
         draw_centered("Press W to start - fly into the green zone", 50, 20, LIME, screen_w);
@@ -359,6 +370,7 @@ int main(int argc, char **argv)
             input.throttle = static_cast<float>(IsKeyDown(KEY_W)) - static_cast<float>(IsKeyDown(KEY_S));
 
             drone.update(input, dt, hall);
+            run.route.update(drone);
 
             if (sound.active && IsKeyPressed(KEY_SPACE)) {
                 sound.vision.ping(drone.position(), sound.time, hall);
@@ -439,6 +451,7 @@ int main(int argc, char **argv)
                     if (view.mode == ViewMode::ThirdPerson) {
                         drone.draw();
                     }
+                    run.route.draw(sound.time);
                     draw_finish(run.finish);
                 EndMode3D();
             }
