@@ -58,8 +58,9 @@ void SpectrumPanel::push(const Ear &ear) {
 
 void SpectrumPanel::draw(const Ear &ear, int x, int y, int w, int h) const {
     DrawRectangle(x - 8, y - 26, w + 16, h + 52, Fade(BLACK, 0.75f));
-    DrawRectangleLines(x - 8, y - 26, w + 16, h + 52, Fade(GOLD, 0.5f));
-    DrawText("MICROPHONE  -  spectrogram / spectrum", x, y - 20, 10, GOLD);
+    const Color accent = { 150, 130, 255, 255 };
+    DrawRectangleLines(x - 8, y - 26, w + 16, h + 52, Fade(accent, 0.5f));
+    DrawText("MICROPHONE  -  spectrogram / spectrum", x, y - 20, 10, accent);
 
     const int wf_h = h / 2;
     if (ready_) {
