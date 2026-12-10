@@ -42,6 +42,16 @@ void Hall::add_obstacle(BoundingBox box, Color color) {
     solids_.push_back({ box, color });
 }
 
+void Hall::add_collider(BoundingBox box) {
+    solids_.push_back({ box, BLANK, false });
+}
+
+void Hall::draw_pads() const {
+    for (const Pad &p : pads_) {
+        draw_pad(p);
+    }
+}
+
 void Hall::add_pad(Vector3 center, float size, Color color) {
     pads_.push_back({ center, size, color });
 }
@@ -81,10 +91,10 @@ void Hall::draw_floor_grid() const {
 
 void Hall::draw() const {
     for (const Solid &s : solids_) {
-        draw_solid(s);
+        if (s.visible) {
+            draw_solid(s);
+        }
     }
     draw_floor_grid();
-    for (const Pad &p : pads_) {
-        draw_pad(p);
-    }
+    draw_pads();
 }
