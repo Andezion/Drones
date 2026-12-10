@@ -33,6 +33,7 @@ All frequencies for 50 Hz mains. `[ASSUMPTION]` - typical values, to be checked 
 | Axial fan (6 blades) | ~1480 rpm | BPF = 6 * 24.7 ≈ 148 Hz and harmonics, broadband aerodynamic | 85–90 dB(A) |
 | Reciprocating compressor | ~740 rpm -> 12.3 Hz | stroke impulses, rich harmonics | 88-95 dB(A) |
 | Belt conveyor | rollers ~3 Hz | low-frequency knocks, broadband | 75-80 dB(A) |
+| Air receiver (compressed air tank + pipework) | - (static) | weak 100 Hz hum carried by the pipework, broadband flow noise 200 Hz - 2 kHz, main candidate for `air_leak` | 70–75 dB(A) `[ASSUMPTION]` |
 
 ## 6.3 Fault catalogue
 
