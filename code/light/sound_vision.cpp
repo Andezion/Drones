@@ -21,8 +21,11 @@ constexpr float MEMORY_DECAY = 0.06f;
 constexpr float KNOWN_FLOOR = 0.05f;   
 constexpr float HF_FADE_M = 20.0f;    
 
-const Vector3 MEMORY_COLOR = { 1.0f, 0.62f, 0.22f }; // Neo gold
-const Vector3 PING_COLOR = { 1.0f, 0.9f, 0.7f };
+const Vector3 FLOOR_TINT = { 0.38f, 0.30f, 1.00f };    
+const Vector3 WALL_TINT = { 0.15f, 0.78f, 0.90f };     
+const Vector3 OBSTACLE_TINT = { 0.80f, 0.85f, 1.00f }; 
+const Vector3 DANGER_TINT = { 1.00f, 0.22f, 0.40f };   
+const Vector3 PING_COLOR = { 0.75f, 0.95f, 1.00f };   
 const Color RANGE_COLOR = { 140, 230, 255, 255 };
 
 Vector3 to_vec(Color c) {
@@ -60,6 +63,19 @@ void SoundVision::add_line(Vector3 a, Vector3 b) {
             Vector3Lerp(a, b, static_cast<float>(i + 1) / pieces),
         });
     }
+}
+
+Vector3 SoundVision::surface_tint(const Solid &s, int index) {
+    if (index < 2) {
+        return FLOOR_TINT;
+    }
+    if (index < 6) {
+        return WALL_TINT;
+    }
+    if (s.color.r > 150 && s.color.g < 100 && s.color.b < 100) {
+        return DANGER_TINT;
+    }
+    return OBSTACLE_TINT;
 }
 
 void SoundVision::add_face(const BoundingBox &box, int k, bool positive, const BoundingBox &interior) {
@@ -115,6 +131,7 @@ void SoundVision::add_face(const BoundingBox &box, int k, bool positive, const B
 
 void SoundVision::build(const Hall &hall, const std::vector<Machine> &machines) {
     segments_.clear();
+    tint_.clear();
     pings_.clear();
     range_hits_.clear();
     last_ping_ = -100.0f;
@@ -123,7 +140,9 @@ void SoundVision::build(const Hall &hall, const std::vector<Machine> &machines) 
         { -hall.width() / 2.0f, 0.0f, -hall.length() / 2.0f },
         { hall.width() / 2.0f, hall.height(), hall.length() / 2.0f },
     };
-    for (const Solid &s : hall.solids()) {
+    const std::vector<Solid> &solids = hall.solids();
+    for (size_t si = 0; si < solids.size(); ++si) {
+        const Solid &s = solids[si];
         if (!s.visible) {
             continue;
         }
@@ -131,6 +150,7 @@ void SoundVision::build(const Hall &hall, const std::vector<Machine> &machines) 
             add_face(s.box, k, true, interior);
             add_face(s.box, k, false, interior);
         }
+        tint_.resize(segments_.size(), surface_tint(s, static_cast<int>(si)));
     }
 
     const size_t n = segments_.size();
@@ -283,9 +303,9 @@ void SoundVision::update(float dt, float time, const Ear &ear, const std::vector
         if (memory_[i] > 0.15f) {
             known_[i] = 1;
         }
-        Vector3 c = Vector3Add(accum_[i], Vector3Scale(MEMORY_COLOR, memory_[i]));
+        Vector3 c = Vector3Add(accum_[i], Vector3Scale(tint_[i], memory_[i]));
         if (known_[i] && noise_ > 0.0f) {
-            c = Vector3Add(c, Vector3Scale(MEMORY_COLOR, 0.3f * noise_ * hash01(static_cast<uint32_t>(i), frame_)));
+            c = Vector3Add(c, Vector3Scale(tint_[i], 0.3f * noise_ * hash01(static_cast<uint32_t>(i), frame_)));
         }
         colors_[i] = to_color(c);
     }
