@@ -52,20 +52,21 @@ void Hall::draw_pads() const {
     }
 }
 
-void Hall::add_pad(Vector3 center, float size, Color color) {
+void Hall::add_pad(Vector3 center, Vector2 size, Color color) {
     pads_.push_back({ center, size, color });
 }
 
 void Hall::draw_pad(const Pad &p) const {
-    const float h = p.size / 2.0f;
-    const float t = 0.15f;  
-    const float y = 0.02f;  
+    const float hx = p.size.x / 2.0f;
+    const float hz = p.size.y / 2.0f;
+    const float t = 0.15f;
+    const float y = 0.02f;
     const float th = 0.01f;
-    
-    DrawCube({ p.center.x, y, p.center.z - h }, p.size + t, th, t, p.color);
-    DrawCube({ p.center.x, y, p.center.z + h }, p.size + t, th, t, p.color);
-    DrawCube({ p.center.x - h, y, p.center.z }, t, th, p.size + t, p.color);
-    DrawCube({ p.center.x + h, y, p.center.z }, t, th, p.size + t, p.color);
+
+    DrawCube({ p.center.x, y, p.center.z - hz }, p.size.x + t, th, t, p.color);
+    DrawCube({ p.center.x, y, p.center.z + hz }, p.size.x + t, th, t, p.color);
+    DrawCube({ p.center.x - hx, y, p.center.z }, t, th, p.size.y + t, p.color);
+    DrawCube({ p.center.x + hx, y, p.center.z }, t, th, p.size.y + t, p.color);
 }
 
 bool Hall::collides(const BoundingBox &box) const {
