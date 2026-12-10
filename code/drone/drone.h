@@ -15,6 +15,8 @@ public:
 
     void update(const DroneInput &input, float dt, const Hall &hall);
 
+    bool land_step(Vector3 target, float dt);
+
     void draw() const;
 
     BoundingBox bounds() const {
