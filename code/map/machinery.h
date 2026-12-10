@@ -2,6 +2,7 @@
 
 #include "map/hall.h"
 #include "map/machine.h"
+#include "map/route.h"
 
 #include <vector>
 
@@ -42,4 +43,6 @@ public:
     static std::vector<Machine> machines(int index);
 
     static bool sound_vision(int index);
+
+    static std::vector<GateDef> route(int index);
 };
