@@ -5,6 +5,7 @@
 #include "light/glow_pass.h"
 #include "light/sound_vision.h"
 #include "light/spectrum_panel.h"
+#include "logic/audio.h"
 #include "logic/ear.h"
 #include "logic/inspection.h"
 #include "map/hall.h"
@@ -228,6 +229,7 @@ struct SoundWorld {
     Ear ear;
     SoundVision vision;
     SpectrumPanel panel;
+    Audio audio;
     bool active = false;          
     bool organiser_view = false;  
     float time = 0.0f;
@@ -261,6 +263,7 @@ static void load_level(Run &run, int level, Hall &hall, Drone &drone, VirtualSti
 
     sound.machines = Machinery::machines(level);
     sound.active = Machinery::sound_vision(level);
+    sound.audio.set_machines(sound.machines);
     if (sound.active) {
         sound.vision.build(hall, sound.machines);
     }
@@ -587,6 +590,7 @@ int main(int argc, char **argv)
 
     SoundWorld sound;
     sound.panel.init();
+    sound.audio.init();
 
     GlowPass glow;
     glow.init(screenWidth, screenHeight);
@@ -659,7 +663,11 @@ int main(int argc, char **argv)
             input.throttle = static_cast<float>(IsKeyDown(KEY_W)) - static_cast<float>(IsKeyDown(KEY_S));
 
             drone.update(input, dt, hall);
+            const int gates_before = run.route.passed();
             run.route.update(drone);
+            if (run.route.passed() > gates_before) {
+                sound.audio.checkpoint();
+            }
             run.inspection.update(dt, sound.machines, hall, sound.ear, drone);
 
             if (sound.active && IsKeyPressed(KEY_SPACE)) {
@@ -737,6 +745,8 @@ int main(int argc, char **argv)
             sound.panel.push(sound.ear);
         }
 
+        sound.audio.update(drone, sound.machines, hall, run.phase == Phase::Flying || run.phase == Phase::Landing);
+
         update_camera(camera, view, drone, hall, dt);
 
         const bool sound_vision = sound.active && !sound.organiser_view;
@@ -806,6 +816,7 @@ int main(int argc, char **argv)
 
     glow.unload();
     sound.panel.unload();
+    sound.audio.unload();
     CloseWindow();
 
     return 0;
